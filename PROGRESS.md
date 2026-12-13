@@ -33,9 +33,11 @@ Rust çekirdeği — `cargo test`: **33 test geçti, 0 başarısız** (19 birim 
 5. Uçtan uca: `%TEMP%\DiskPilot-test-*` altında yapay ağaç üret, uygulamada tara, sil, sonucu doğrula.
 6. `npm run tauri build` → NSIS kurulum dosyası; yerel kurulum/kaldırma duman testi.
 
+- Bileşen vitrini (plan §4.1) yazıldı: geliştirme sunucusunda `?showcase` ile açılır, üretim paketinde erişilemez. Henüz görüntülenmedi.
+- `scripts/make-test-tree.ps1`: uçtan uca test için `%TEMP%\DiskPilot-test-e2e` altında yinelenen dosyalar, hard link, junction döngüsü, Türkçe adlar ve 260+ karakterlik yol içeren yapay ağaç üretir (`-Remove` ile kaldırır). Henüz çalıştırılmadı.
+
 ## Eksik kalan
 
-- Arayüz bileşen vitrini (plan §4.1) yazılmadı.
 - Uygulama simgesi hâlâ Tauri şablonundaki simge; DiskPilot logosundan `.ico`/`.png` üretilecek (`npx tauri icon`).
 - E2E testleri (Playwright + WebView2 CDP) yazılmadı.
 

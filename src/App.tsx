@@ -13,7 +13,11 @@ import { Cleanup } from "./pages/Cleanup";
 import { Duplicates } from "./pages/Duplicates";
 import { History } from "./pages/History";
 import { Settings } from "./pages/Settings";
+import { Showcase } from "./pages/Showcase";
 import { useApp } from "./store";
+
+// Bileşen vitrini yalnızca geliştirme sunucusunda ?showcase ile açılır (üretimde import.meta.env.DEV false).
+const showcase = import.meta.env.DEV && new URLSearchParams(window.location.search).has("showcase");
 
 function useThemeSync() {
   const theme = useApp((s) => s.theme);
@@ -37,6 +41,10 @@ export default function App() {
   const page = useApp((s) => s.page);
   const setSystem = useApp((s) => s.setSystem);
   useThemeSync();
+
+  useEffect(() => {
+    if (showcase) useApp.getState().setPage("settings");
+  }, []);
 
   useEffect(() => {
     installScanListeners();
@@ -79,7 +87,7 @@ export default function App() {
               {page === "cleanup" && <Cleanup />}
               {page === "duplicates" && <Duplicates />}
               {page === "history" && <History />}
-              {page === "settings" && <Settings />}
+              {page === "settings" && (showcase ? <Showcase /> : <Settings />)}
             </motion.div>
           </AnimatePresence>
         </main>
