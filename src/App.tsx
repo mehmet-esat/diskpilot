@@ -57,7 +57,14 @@ export default function App() {
       .catch(() => {})
       .finally(() => {
         // İlk çizimden sonra pencereyi göster (beyaz yanıp sönme olmasın)
-        requestAnimationFrame(() => getCurrentWindow().show().catch(() => {}));
+        // Bazı başlatma yollarında Windows pencereyi simge durumunda açabiliyor; ilk açılışta
+        // görünür ve önde olduğundan emin olunur.
+        requestAnimationFrame(async () => {
+          const w = getCurrentWindow();
+          await w.show().catch(() => {});
+          if (await w.isMinimized().catch(() => false)) await w.unminimize().catch(() => {});
+          await w.setFocus().catch(() => {});
+        });
       });
   }, [setSystem]);
 

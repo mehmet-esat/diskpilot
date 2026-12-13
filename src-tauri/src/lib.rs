@@ -141,6 +141,11 @@ fn list_drives() -> Vec<platform::DriveInfo> {
 
 #[tauri::command]
 fn restart_as_admin(app: AppHandle) -> Result<(), String> {
+    // Geliştirme sürümü Vite sunucusuna bağlıdır; bu pencere kapanınca `tauri dev` sunucuyu da
+    // kapatır ve yönetici penceresi boş kalır. Bu yüzden yalnızca kurulu sürümde yapılır.
+    if cfg!(debug_assertions) {
+        return Err("Geliştirme sürümünde yönetici olarak yeniden başlatma yapılamaz. Kurulu DiskPilot'ta bu düğme çalışır.".into());
+    }
     if platform::relaunch_as_admin() {
         app.exit(0);
         Ok(())
@@ -791,6 +796,10 @@ pub fn run() {
                 if let Some(w) = handle.get_webview_window("main") {
                     if !w.is_visible().unwrap_or(true) {
                         let _ = w.show();
+                        if w.is_minimized().unwrap_or(false) {
+                            let _ = w.unminimize();
+                        }
+                        let _ = w.set_focus();
                     }
                 }
             });
