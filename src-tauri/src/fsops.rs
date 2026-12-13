@@ -101,6 +101,31 @@ pub struct DeleteResult {
     pub completed: Vec<PlannedItem>,
 }
 
+impl DeleteResult {
+    fn empty() -> Self {
+        DeleteResult {
+            deleted_files: 0,
+            deleted_dirs: 0,
+            deleted_bytes: 0,
+            freed_bytes: None,
+            failures: Vec::new(),
+            refused: Vec::new(),
+            completed: Vec::new(),
+        }
+    }
+    fn absorb(&mut self, o: DeleteResult) {
+        self.deleted_files += o.deleted_files;
+        self.deleted_dirs += o.deleted_dirs;
+        self.deleted_bytes += o.deleted_bytes;
+        self.failures.extend(o.failures);
+        self.refused.extend(o.refused);
+    }
+    fn merge(mut self, o: DeleteResult) -> Self {
+        self.absorb(o);
+        self
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum FlowError {
     #[error("Onay süresi doldu ya da onay bulunamadı. Lütfen silme işlemini yeniden başlatın.")]
@@ -128,20 +153,32 @@ struct Counts {
     cloud: u64,
 }
 
+impl Counts {
+    fn merge(mut self, o: Counts) -> Counts {
+        self.size += o.size;
+        self.files += o.files;
+        self.dirs += o.dirs;
+        self.links += o.links;
+        self.cloud += o.cloud;
+        self
+    }
+}
+
+/// Klasörün içeriğini sayar. Alt klasörler paralel gezilir (yüz binlerce dosyalı klasörlerde
+/// onay penceresinin hızlı açılması için).
 fn measure(path: &str, c: &mut Counts, depth: usize) {
+    use rayon::prelude::*;
     let Ok(entries) = platform::list_dir(path) else {
         return;
     };
+    let mut sub = Vec::new();
     for e in entries {
-        let p = platform::join(path, &e.name);
         if e.is_dir() {
             c.dirs += 1;
             if e.is_reparse() {
                 c.links += 1;
-                continue;
-            }
-            if depth < 2048 {
-                measure(&p, c, depth + 1);
+            } else if depth < 2048 {
+                sub.push(platform::join(path, &e.name));
             }
         } else {
             c.files += 1;
@@ -152,6 +189,15 @@ fn measure(path: &str, c: &mut Counts, depth: usize) {
             }
         }
     }
+    let inner = sub
+        .par_iter()
+        .map(|p| {
+            let mut k = Counts::default();
+            measure(p, &mut k, depth + 1);
+            k
+        })
+        .reduce(Counts::default, Counts::merge);
+    *c = std::mem::take(c).merge(inner);
 }
 
 impl DeleteFlow {
@@ -656,18 +702,26 @@ fn delete_one_file(path: &str, info: Option<(u32, u64)>, res: &mut DeleteResult)
 
 /// Klasörü içeriğiyle siler. Bağlantılar (junction/symlink) izlenmez; yalnızca bağlantının kendisi kaldırılır.
 fn delete_tree(path: &str, res: &mut DeleteResult, depth: usize) {
+    use rayon::prelude::*;
     let attrs = platform::file_attributes(path).unwrap_or(0);
     if attrs & platform::ATTR_REPARSE_POINT == 0 && depth < 4096 {
         match platform::list_dir(path) {
             Ok(entries) => {
-                for e in entries {
-                    let p = platform::join(path, &e.name);
-                    if e.is_dir() {
-                        delete_tree(&p, res, depth + 1);
-                    } else {
-                        delete_one_file(&p, None, res);
-                    }
-                }
+                // Dosyalar ve alt klasörler paralel silinir: yüz binlerce dosyalı klasörlerde
+                // sıralı silme dakikalar sürüyordu. Bağlantılar yine izlenmez (alt çağrı denetler).
+                let part = entries
+                    .par_iter()
+                    .fold(DeleteResult::empty, |mut acc, e| {
+                        let p = platform::join(path, &e.name);
+                        if e.is_dir() {
+                            delete_tree(&p, &mut acc, depth + 1);
+                        } else {
+                            delete_one_file(&p, Some((e.attributes, e.size)), &mut acc);
+                        }
+                        acc
+                    })
+                    .reduce(DeleteResult::empty, DeleteResult::merge);
+                res.absorb(part);
             }
             Err(e) => {
                 res.failures.push(Failure {
