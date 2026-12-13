@@ -48,12 +48,17 @@ pub fn is_cloud_tag(tag: u32) -> bool {
 }
 
 pub fn wide(s: &str) -> Vec<u16> {
-    std::ffi::OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+    std::ffi::OsStr::new(s)
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect()
 }
 
 fn from_wide(buf: &[u16]) -> String {
     let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-    OsString::from_wide(&buf[..len]).to_string_lossy().into_owned()
+    OsString::from_wide(&buf[..len])
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Kullanıcıya gösterilecek yol: `\\?\` ve `\\?\UNC\` önekleri kaldırılır.
@@ -167,10 +172,19 @@ pub fn list_dir(path: &str) -> windows::core::Result<Vec<DirEntry>> {
     let mut buf: Vec<u64> = vec![0; 64 * 1024 / 8];
     let mut first = true;
     loop {
-        let class = if first { FileIdBothDirectoryRestartInfo } else { FileIdBothDirectoryInfo };
+        let class = if first {
+            FileIdBothDirectoryRestartInfo
+        } else {
+            FileIdBothDirectoryInfo
+        };
         first = false;
         let r = unsafe {
-            GetFileInformationByHandleEx(h.0, class, buf.as_mut_ptr() as *mut _, (buf.len() * 8) as u32)
+            GetFileInformationByHandleEx(
+                h.0,
+                class,
+                buf.as_mut_ptr() as *mut _,
+                (buf.len() * 8) as u32,
+            )
         };
         if let Err(e) = r {
             // ERROR_NO_MORE_FILES (18) → bitti
@@ -193,8 +207,14 @@ pub fn list_dir(path: &str) -> windows::core::Result<Vec<DirEntry>> {
                 let file_id = std::ptr::read_unaligned(p.add(96) as *const i64) as u64;
                 let name_ptr = p.add(104) as *const u16;
                 let mut name_buf = vec![0u16; name_len / 2];
-                std::ptr::copy_nonoverlapping(name_ptr as *const u8, name_buf.as_mut_ptr() as *mut u8, name_len);
-                let name = OsString::from_wide(&name_buf).to_string_lossy().into_owned();
+                std::ptr::copy_nonoverlapping(
+                    name_ptr as *const u8,
+                    name_buf.as_mut_ptr() as *mut u8,
+                    name_len,
+                );
+                let name = OsString::from_wide(&name_buf)
+                    .to_string_lossy()
+                    .into_owned();
                 if name != "." && name != ".." {
                     out.push(DirEntry {
                         name,
@@ -202,7 +222,11 @@ pub fn list_dir(path: &str) -> windows::core::Result<Vec<DirEntry>> {
                         size: eof.max(0) as u64,
                         mtime: filetime_to_ms(last_write),
                         file_id,
-                        reparse_tag: if attrs & ATTR_REPARSE_POINT != 0 { ea } else { 0 },
+                        reparse_tag: if attrs & ATTR_REPARSE_POINT != 0 {
+                            ea
+                        } else {
+                            0
+                        },
                     });
                 }
                 if next == 0 {
@@ -236,11 +260,33 @@ pub fn file_attributes(path: &str) -> Option<u32> {
     if a == u32::MAX { None } else { Some(a) }
 }
 
+/// Öznitelikleri ve boyutu dosyayı açmadan tek çağrıda okur (GetFileAttributesExW).
+/// Dosyayı açmamak önemlidir: her açılış virüs tarayıcısının taramasını tetikleyebilir.
+pub fn attrs_and_size(path: &str) -> Option<(u32, u64)> {
+    let w = wide(&long_path(path));
+    let mut data = WIN32_FILE_ATTRIBUTE_DATA::default();
+    unsafe {
+        GetFileAttributesExW(
+            PCWSTR(w.as_ptr()),
+            GetFileExInfoStandard,
+            &mut data as *mut _ as *mut core::ffi::c_void,
+        )
+    }
+    .ok()?;
+    Some((
+        data.dwFileAttributes,
+        ((data.nFileSizeHigh as u64) << 32) | data.nFileSizeLow as u64,
+    ))
+}
+
 pub fn clear_readonly(path: &str, attrs: u32) {
     if attrs & ATTR_READONLY != 0 {
         let w = wide(&long_path(path));
         unsafe {
-            let _ = SetFileAttributesW(PCWSTR(w.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(attrs & !ATTR_READONLY));
+            let _ = SetFileAttributesW(
+                PCWSTR(w.as_ptr()),
+                FILE_FLAGS_AND_ATTRIBUTES(attrs & !ATTR_READONLY),
+            );
         }
     }
 }
@@ -274,7 +320,10 @@ pub fn list_drives() -> Vec<DriveInfo> {
     let mut buf = vec![0u16; 512];
     let n = unsafe { GetLogicalDriveStringsW(Some(&mut buf)) } as usize;
     let mut out = Vec::new();
-    for root in buf[..n.min(buf.len())].split(|&c| c == 0).filter(|s| !s.is_empty()) {
+    for root in buf[..n.min(buf.len())]
+        .split(|&c| c == 0)
+        .filter(|s| !s.is_empty())
+    {
         let root_s = String::from_utf16_lossy(root);
         let w = wide(&root_s);
         let dtype = unsafe { GetDriveTypeW(PCWSTR(w.as_ptr())) };
@@ -290,13 +339,24 @@ pub fn list_drives() -> Vec<DriveInfo> {
             continue;
         }
         let (mut free, mut total) = (0u64, 0u64);
-        if unsafe { GetDiskFreeSpaceExW(PCWSTR(w.as_ptr()), Some(&mut free), Some(&mut total), None) }.is_err() {
+        if unsafe {
+            GetDiskFreeSpaceExW(PCWSTR(w.as_ptr()), Some(&mut free), Some(&mut total), None)
+        }
+        .is_err()
+        {
             continue;
         }
         let mut label = vec![0u16; MAX_PATH as usize + 1];
         let mut fs = vec![0u16; MAX_PATH as usize + 1];
         let _ = unsafe {
-            GetVolumeInformationW(PCWSTR(w.as_ptr()), Some(&mut label), None, None, None, Some(&mut fs))
+            GetVolumeInformationW(
+                PCWSTR(w.as_ptr()),
+                Some(&mut label),
+                None,
+                None,
+                None,
+                Some(&mut fs),
+            )
         };
         let letter = root_s.trim_end_matches('\\').to_string();
         out.push(DriveInfo {
@@ -306,7 +366,11 @@ pub fn list_drives() -> Vec<DriveInfo> {
             kind: kind.into(),
             total,
             free,
-            ssd: if dtype == 3 { seek_penalty(&letter).map(|p| !p) } else { None },
+            ssd: if dtype == 3 {
+                seek_penalty(&letter).map(|p| !p)
+            } else {
+                None
+            },
         });
     }
     out
@@ -361,14 +425,23 @@ pub fn free_space(path: &str) -> Option<u64> {
 // ---------------------------------------------------------------- Geri Dönüşüm Kutusu
 
 pub fn recycle_bin_info() -> Option<(u64, u64)> {
-    let mut info = SHQUERYRBINFO { cbSize: std::mem::size_of::<SHQUERYRBINFO>() as u32, ..Default::default() };
+    let mut info = SHQUERYRBINFO {
+        cbSize: std::mem::size_of::<SHQUERYRBINFO>() as u32,
+        ..Default::default()
+    };
     unsafe { SHQueryRecycleBinW(PCWSTR::null(), &mut info).ok()? };
     Some((info.i64Size.max(0) as u64, info.i64NumItems.max(0) as u64))
 }
 
 /// Tüm sürücülerdeki Geri Dönüşüm Kutusu'nu boşaltır. Yalnızca kullanıcının iki onayından sonra çağrılır.
 pub fn empty_recycle_bin() -> windows::core::Result<()> {
-    unsafe { SHEmptyRecycleBinW(None, PCWSTR::null(), SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND) }
+    unsafe {
+        SHEmptyRecycleBinW(
+            None,
+            PCWSTR::null(),
+            SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND,
+        )
+    }
 }
 
 // ---------------------------------------------------------------- süreçler
@@ -386,14 +459,25 @@ pub fn list_processes(with_paths: bool) -> Vec<ProcessInfo> {
         return out;
     };
     let snap = Handle(snap);
-    let mut e = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+    let mut e = PROCESSENTRY32W {
+        dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+        ..Default::default()
+    };
     if unsafe { Process32FirstW(snap.0, &mut e) }.is_err() {
         return out;
     }
     loop {
         let name = from_wide(&e.szExeFile);
-        let path = if with_paths { process_path(e.th32ProcessID) } else { None };
-        out.push(ProcessInfo { pid: e.th32ProcessID, name, path });
+        let path = if with_paths {
+            process_path(e.th32ProcessID)
+        } else {
+            None
+        };
+        out.push(ProcessInfo {
+            pid: e.th32ProcessID,
+            name,
+            path,
+        });
         if unsafe { Process32NextW(snap.0, &mut e) }.is_err() {
             break;
         }
@@ -408,7 +492,10 @@ fn process_path(pid: u32) -> Option<String> {
     let h = Handle(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()? });
     let mut buf = vec![0u16; 32768];
     let mut len = buf.len() as u32;
-    unsafe { QueryFullProcessImageNameW(h.0, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).ok()? };
+    unsafe {
+        QueryFullProcessImageNameW(h.0, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len)
+            .ok()?
+    };
     Some(String::from_utf16_lossy(&buf[..len as usize]))
 }
 
@@ -434,7 +521,15 @@ pub fn locking_processes(paths: &[String]) -> Vec<String> {
             if needed > 0 {
                 let mut infos = vec![RM_PROCESS_INFO::default(); needed as usize];
                 count = needed;
-                if RmGetList(session, &mut needed, &mut count, Some(infos.as_mut_ptr()), &mut reasons).0 == 0 {
+                if RmGetList(
+                    session,
+                    &mut needed,
+                    &mut count,
+                    Some(infos.as_mut_ptr()),
+                    &mut reasons,
+                )
+                .0 == 0
+                {
                     for info in &infos[..count as usize] {
                         let n = from_wide(&info.strAppName);
                         if !n.is_empty() && !names.contains(&n) {
@@ -455,7 +550,9 @@ pub fn is_elevated() -> bool {
 
 /// Uygulamayı yönetici olarak yeniden başlatır (UAC penceresi kullanıcının onayına kalır).
 pub fn relaunch_as_admin() -> bool {
-    let Ok(exe) = std::env::current_exe() else { return false };
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
     let exe_w = wide(&exe.to_string_lossy());
     let verb = wide("runas");
     let r = unsafe {

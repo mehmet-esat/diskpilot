@@ -42,6 +42,7 @@ export function TreeTable({
   onSelectionChange,
   onOpen,
   onDeleteKey,
+  onRowMenu,
 }: {
   focus: number;
   revision: number;
@@ -51,6 +52,8 @@ export function TreeTable({
   onSelectionChange: (m: Map<string, Row>) => void;
   onOpen: (id: number) => void;
   onDeleteKey: () => void;
+  /** Satıra sağ tıklanınca (ya da klavyede menü tuşu / Shift+F10) */
+  onRowMenu: (r: Row, x: number, y: number) => void;
 }) {
   const [sort, setSort] = useState<SortKey>("size");
   const [desc, setDesc] = useState(true);
@@ -175,6 +178,16 @@ export function TreeTable({
       case "Delete":
         onDeleteKey();
         break;
+      case "ContextMenu":
+      case "F10":
+        if (e.key === "F10" && !e.shiftKey) break;
+        e.preventDefault();
+        if (cur) {
+          const el = scrollRef.current?.querySelector<HTMLElement>(`[aria-rowindex="${active + 1}"]`);
+          const r = el?.getBoundingClientRect();
+          onRowMenu(cur, r ? r.left + 60 : 200, r ? r.bottom : 200);
+        }
+        break;
     }
   }
 
@@ -256,6 +269,10 @@ export function TreeTable({
                       onSelect={toggleSelect}
                       onActivate={() => setActive(vi.index)}
                       onOpen={onOpen}
+                      onMenu={(x, y) => {
+                        setActive(vi.index);
+                        onRowMenu(f.row!, x, y);
+                      }}
                     />
                   ) : (
                     <div className="flex h-full items-center gap-2 text-[13px] text-ink-3" style={{ paddingLeft: 44 + f.depth * 20 }}>
@@ -282,6 +299,7 @@ const TreeRow = memo(function TreeRow({
   onSelect,
   onActivate,
   onOpen,
+  onMenu,
 }: {
   r: Row;
   depth: number;
@@ -292,6 +310,7 @@ const TreeRow = memo(function TreeRow({
   onSelect: (r: Row, on: boolean) => void;
   onActivate: () => void;
   onOpen: (id: number) => void;
+  onMenu: (x: number, y: number) => void;
 }) {
   const isDir = r.kind === "dir";
   const denied = (r.flags & NodeFlags.DENIED) !== 0;
@@ -306,6 +325,10 @@ const TreeRow = memo(function TreeRow({
       )}
       onClick={onActivate}
       onDoubleClick={() => isDir && !r.link && onOpen(r.id)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onMenu(e.clientX, e.clientY);
+      }}
     >
       <div className="flex justify-center">
         <Checkbox checked={selected} onChange={(on) => onSelect(r, on)} title="Seç" />

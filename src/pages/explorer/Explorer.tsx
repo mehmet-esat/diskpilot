@@ -1,5 +1,16 @@
-import { useEffect, useState } from "react";
-import { ChevronRight16Regular, DataTreemap24Regular, Delete20Regular, Dismiss16Regular, Open20Regular } from "@fluentui/react-icons";
+import { useCallback, useEffect, useState } from "react";
+import {
+  ChevronRight16Regular,
+  Copy20Regular,
+  DataTreemap24Regular,
+  Delete20Regular,
+  Dismiss16Regular,
+  DocumentArrowRight20Regular,
+  FolderArrowRight20Regular,
+  FolderOpen20Regular,
+  Open20Regular,
+} from "@fluentui/react-icons";
+import { ContextMenu, type MenuItem } from "../../components/ContextMenu";
 import { Button, Checkbox, EmptyState } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { formatBytes, formatCount } from "../../lib/format";
@@ -18,6 +29,8 @@ export function Explorer() {
   const [crumbs, setCrumbs] = useState<Crumb[]>([]);
   const [showFiles, setShowFiles] = useState(true);
   const [selected, setSelected] = useState<Map<string, Row>>(new Map());
+  const [menu, setMenu] = useState<{ row: Row; x: number; y: number } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
 
   const live = scan.phase === "running" || scan.phase === "paused" || scan.phase === "cancelling";
 
@@ -59,34 +72,80 @@ export function Explorer() {
   const tops = selRows.filter((r) => !selRows.some((o) => o !== r && o.kind === "dir" && r.path.toLowerCase().startsWith(o.path.toLowerCase() + "\\")));
   const topSize = tops.reduce((a, r) => a + r.size, 0);
 
-  async function deleteSelected() {
-    if (tops.length === 0) return;
+  async function deleteRows(rows: Row[]) {
+    if (rows.length === 0) return;
     if (live) {
       toast({ kind: "info", title: "Tarama sürerken silinemez", detail: "Taramanın bitmesini bekleyin ya da durdurun." });
       return;
     }
-    const items: DeleteRequestItem[] = tops.map((r) =>
+    const items: DeleteRequestItem[] = rows.map((r) =>
       r.kind === "dir" ? { path: r.path, node: r.id, partial: (r.flags & 2) !== 0 } : { path: r.path, parentNode: r.id },
     );
     await startDelete(
       () => api.prepareDelete(items, deleteMode),
       (res) => {
+        // Silinenler seçimden çıkar; silinemeyenler ve bu işleme dahil olmayan seçimler kalır
         const failed = new Set(res.failures.map((f) => f.path.toLowerCase()));
+        const asked = new Set(rows.map((r) => r.path.toLowerCase()));
         setSelected((m) => {
           const n = new Map(m);
-          for (const k of [...n.keys()]) if (!failed.has(k.toLowerCase())) n.delete(k);
+          for (const k of [...n.keys()]) {
+            const kl = k.toLowerCase();
+            const inAsked = [...asked].some((a) => kl === a || kl.startsWith(a + "\\"));
+            if (inAsked && !failed.has(kl)) n.delete(k);
+          }
           return n;
         });
       },
     );
   }
+  const deleteSelected = () => deleteRows(tops);
 
-  async function reveal() {
+  async function reveal(path: string) {
     try {
-      await api.revealPath(tops[0].path);
+      await api.revealPath(path);
     } catch (e) {
-      toast({ kind: "error", title: "Gezgin açılamadı", detail: errorText(e) });
+      toast({ kind: "error", title: "Dosya Gezgini açılamadı", detail: errorText(e) });
     }
+  }
+
+  async function openItem(path: string) {
+    try {
+      await api.openPath(path);
+    } catch (e) {
+      toast({ kind: "error", title: "Açılamadı", detail: errorText(e) });
+    }
+  }
+
+  function menuItems(r: Row): MenuItem[] {
+    const isDir = r.kind === "dir";
+    // Sağ tıklanan satır seçimin parçasıysa ve birden çok öğe seçiliyse silme tüm seçime uygulanır
+    const applyToSelection = selected.has(r.path) && tops.length > 1;
+    const delLabel = deleteMode === "recycleBin" ? "Geri Dönüşüm Kutusu'na taşı…" : "Sil…";
+    return [
+      isDir
+        ? { label: "Dosya Gezgini'nde aç", icon: <FolderOpen20Regular />, onSelect: () => openItem(r.path) }
+        : { label: "Aç", icon: <DocumentArrowRight20Regular />, onSelect: () => openItem(r.path) },
+      { label: "Dosya Gezgini'nde göster", icon: <Open20Regular />, onSelect: () => reveal(r.path) },
+      ...(isDir && !r.link ? [{ label: "Bu klasörün içine gir", icon: <FolderArrowRight20Regular />, onSelect: () => setFocus(r.id) }] : []),
+      {
+        label: "Yolu kopyala",
+        icon: <Copy20Regular />,
+        onSelect: () =>
+          navigator.clipboard.writeText(r.path).then(
+            () => toast({ kind: "success", title: "Yol kopyalandı" }),
+            () => toast({ kind: "error", title: "Yol kopyalanamadı" }),
+          ),
+      },
+      { kind: "separator" },
+      {
+        label: applyToSelection ? `Seçili ${formatCount(tops.length)} öğeyi ${deleteMode === "recycleBin" ? "taşı…" : "sil…"}` : delLabel,
+        icon: <Delete20Regular />,
+        danger: true,
+        disabled: live,
+        onSelect: () => deleteRows(applyToSelection ? tops : [r]),
+      },
+    ];
   }
 
   return (
@@ -125,6 +184,7 @@ export function Explorer() {
               onSelectionChange={setSelected}
               onOpen={setFocus}
               onDeleteKey={deleteSelected}
+              onRowMenu={(row, x, y) => setMenu({ row, x, y })}
             />
           </div>
 
@@ -144,7 +204,7 @@ export function Explorer() {
               </span>
               <div className="flex-1" />
               {tops.length === 1 && (
-                <Button size="sm" variant="subtle" icon={<Open20Regular />} onClick={reveal}>
+                <Button size="sm" variant="subtle" icon={<Open20Regular />} onClick={() => reveal(tops[0].path)}>
                   Gezgin'de göster
                 </Button>
               )}
@@ -166,6 +226,7 @@ export function Explorer() {
           />
         </section>
       </div>
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.row)} onClose={closeMenu} />}
     </div>
   );
 }

@@ -129,7 +129,9 @@ struct Counts {
 }
 
 fn measure(path: &str, c: &mut Counts, depth: usize) {
-    let Ok(entries) = platform::list_dir(path) else { return };
+    let Ok(entries) = platform::list_dir(path) else {
+        return;
+    };
     for e in entries {
         let p = platform::join(path, &e.name);
         if e.is_dir() {
@@ -154,68 +156,49 @@ fn measure(path: &str, c: &mut Counts, depth: usize) {
 
 impl DeleteFlow {
     pub fn new(protected: ProtectedSet, log_path: Option<PathBuf>) -> Self {
-        DeleteFlow { plans: Mutex::new(HashMap::new()), protected, log_path }
+        DeleteFlow {
+            plans: Mutex::new(HashMap::new()),
+            protected,
+            log_path,
+        }
     }
 
     /// 1. adım: silinecekleri ölçer, güvenlik denetimini yapar, özet ve onay jetonu döndürür.
-    pub fn prepare(&self, items: Vec<DeleteRequestItem>, mode: DeleteMode) -> Result<DeleteSummary, FlowError> {
+    pub fn prepare(
+        &self,
+        items: Vec<DeleteRequestItem>,
+        mode: DeleteMode,
+    ) -> Result<DeleteSummary, FlowError> {
+        use rayon::prelude::*;
+        let mut seen = std::collections::HashSet::new();
+        let uniq: Vec<(String, DeleteRequestItem)> = items
+            .into_iter()
+            .filter_map(|it| {
+                let display = platform::display_path(&it.path);
+                seen.insert(display.to_lowercase()).then_some((display, it))
+            })
+            .collect();
+        // Binlerce dosyada (akıllı temizlik) denetim ve ölçüm paralel yapılır; sıra korunur.
+        let results: Vec<Result<PlannedItem, Refusal>> = uniq
+            .par_chunks(256)
+            .map(|chunk| {
+                let mut checker = self.protected.checker();
+                chunk
+                    .iter()
+                    .map(|(display, it)| plan_one(&mut checker, display, it))
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .flatten()
+            .collect();
         let mut planned = Vec::new();
         let mut refused = Vec::new();
-        let mut seen = std::collections::HashSet::new();
-        for it in items {
-            let display = platform::display_path(&it.path);
-            if !seen.insert(display.to_lowercase()) {
-                continue;
+        for r in results {
+            match r {
+                Ok(p) => planned.push(p),
+                Err(r) => refused.push(r),
             }
-            if let Verdict::Refused(reason) = self.protected.check(&display) {
-                refused.push(Refusal { path: display, reason });
-                continue;
-            }
-            let Some(attrs) = platform::file_attributes(&display) else {
-                refused.push(Refusal { path: display, reason: "Öğe artık mevcut değil.".into() });
-                continue;
-            };
-            let is_dir = attrs & platform::ATTR_DIRECTORY != 0;
-            let mut warnings = Vec::new();
-            let (size, files, dirs) = if is_dir {
-                if attrs & platform::ATTR_REPARSE_POINT != 0 {
-                    warnings.push("Bu bir bağlantı (junction/symlink). Yalnızca bağlantının kendisi silinir, hedefi silinmez.".into());
-                    (0, 0, 1)
-                } else {
-                    let mut c = Counts::default();
-                    measure(&display, &mut c, 0);
-                    if c.links > 0 {
-                        warnings.push(format!("İçinde {} bağlantı var; bağlantıların yalnızca kendisi silinir, hedeflerine dokunulmaz.", c.links));
-                    }
-                    if c.cloud > 0 {
-                        warnings.push(format!("{} dosya yalnızca bulutta (OneDrive vb.); silinirse buluttan da silinebilir.", c.cloud));
-                    }
-                    (c.size, c.files, c.dirs + 1)
-                }
-            } else {
-                let size = std::fs::metadata(platform::long_path(&display)).map(|m| m.len()).unwrap_or(0);
-                if attrs & (platform::ATTR_RECALL_ON_DATA_ACCESS | platform::ATTR_OFFLINE) != 0 {
-                    warnings.push("Dosya yalnızca bulutta; silinirse buluttan da silinebilir.".into());
-                }
-                (size, 1, 0)
-            };
-            if it.partial {
-                warnings.push("Bu klasör taramada tam okunamamıştı; gösterilen boyut eksik olabilir.".into());
-            }
-            if attrs & platform::ATTR_SYSTEM != 0 {
-                warnings.push("Sistem özniteliği taşıyor.".into());
-            }
-            planned.push(PlannedItem {
-                path: display,
-                is_dir,
-                size,
-                files,
-                dirs,
-                category: it.category,
-                warnings,
-                node: it.node,
-                parent_node: it.parent_node,
-            });
         }
         if planned.is_empty() && refused.is_empty() {
             return Err(FlowError::Empty);
@@ -233,10 +216,87 @@ impl DeleteFlow {
         };
         let mut plans = self.plans.lock();
         plans.retain(|_, p| p.created.elapsed() < TOKEN_TTL);
-        plans.insert(token, Plan { summary: summary.clone(), created: Instant::now(), first_confirmed: false });
+        plans.insert(
+            token,
+            Plan {
+                summary: summary.clone(),
+                created: Instant::now(),
+                first_confirmed: false,
+            },
+        );
         Ok(summary)
     }
+}
 
+/// Silinecek tek bir öğeyi denetler ve ölçer.
+fn plan_one(
+    checker: &mut crate::safety::Checker,
+    display: &str,
+    it: &DeleteRequestItem,
+) -> Result<PlannedItem, Refusal> {
+    let display = display.to_string();
+    {
+        // Dosya açılmadan öznitelik ve boyut (binlerce dosyada belirleyici hız farkı)
+        let info = platform::attrs_and_size(&display);
+        if let Verdict::Refused(reason) = checker.check(&display, info.map(|i| i.0)) {
+            return Err(Refusal {
+                path: display,
+                reason,
+            });
+        }
+        let Some((attrs, file_size)) = info else {
+            return Err(Refusal {
+                path: display,
+                reason: "Öğe artık mevcut değil.".into(),
+            });
+        };
+        let is_dir = attrs & platform::ATTR_DIRECTORY != 0;
+        let mut warnings = Vec::new();
+        let (size, files, dirs) = if is_dir {
+            if attrs & platform::ATTR_REPARSE_POINT != 0 {
+                warnings.push("Bu bir bağlantı (junction/symlink). Yalnızca bağlantının kendisi silinir, hedefi silinmez.".into());
+                (0, 0, 1)
+            } else {
+                let mut c = Counts::default();
+                measure(&display, &mut c, 0);
+                if c.links > 0 {
+                    warnings.push(format!("İçinde {} bağlantı var; bağlantıların yalnızca kendisi silinir, hedeflerine dokunulmaz.", c.links));
+                }
+                if c.cloud > 0 {
+                    warnings.push(format!("{} dosya yalnızca bulutta (OneDrive vb.); silinirse buluttan da silinebilir.", c.cloud));
+                }
+                (c.size, c.files, c.dirs + 1)
+            }
+        } else {
+            let size = file_size;
+            if attrs & (platform::ATTR_RECALL_ON_DATA_ACCESS | platform::ATTR_OFFLINE) != 0 {
+                warnings.push("Dosya yalnızca bulutta; silinirse buluttan da silinebilir.".into());
+            }
+            (size, 1, 0)
+        };
+        if it.partial {
+            warnings.push(
+                "Bu klasör taramada tam okunamamıştı; gösterilen boyut eksik olabilir.".into(),
+            );
+        }
+        if attrs & platform::ATTR_SYSTEM != 0 {
+            warnings.push("Sistem özniteliği taşıyor.".into());
+        }
+        Ok(PlannedItem {
+            path: display,
+            is_dir,
+            size,
+            files,
+            dirs,
+            category: it.category.clone(),
+            warnings,
+            node: it.node,
+            parent_node: it.parent_node,
+        })
+    }
+}
+
+impl DeleteFlow {
     fn recycle_item() -> Option<PlannedItem> {
         let (size, count) = platform::recycle_bin_info()?;
         Some(PlannedItem {
@@ -246,7 +306,10 @@ impl DeleteFlow {
             files: count,
             dirs: 0,
             category: Some("recyclebin".into()),
-            warnings: vec!["Geri Dönüşüm Kutusu'ndaki tüm öğeler (tüm sürücüler) kalıcı olarak silinir.".into()],
+            warnings: vec![
+                "Geri Dönüşüm Kutusu'ndaki tüm öğeler (tüm sürücüler) kalıcı olarak silinir."
+                    .into(),
+            ],
             node: None,
             parent_node: None,
         })
@@ -269,18 +332,29 @@ impl DeleteFlow {
             refused: vec![],
             expires_in_ms: TOKEN_TTL.as_millis() as u64,
         };
-        self.plans.lock().insert(token, Plan { summary: summary.clone(), created: Instant::now(), first_confirmed: false });
+        self.plans.lock().insert(
+            token,
+            Plan {
+                summary: summary.clone(),
+                created: Instant::now(),
+                first_confirmed: false,
+            },
+        );
         Ok(summary)
     }
 
     /// Var olan bir plana Geri Dönüşüm Kutusu'nu ekler.
     pub fn attach_recycle_bin(&self, summary: &mut DeleteSummary) -> Result<(), FlowError> {
-        let Some(item) = Self::recycle_item() else { return Ok(()) };
+        let Some(item) = Self::recycle_item() else {
+            return Ok(());
+        };
         if item.files == 0 {
             return Ok(());
         }
         let mut plans = self.plans.lock();
-        let plan = plans.get_mut(&summary.token).ok_or(FlowError::UnknownToken)?;
+        let plan = plans
+            .get_mut(&summary.token)
+            .ok_or(FlowError::UnknownToken)?;
         for s in [&mut plan.summary, summary] {
             s.total_size += item.size;
             s.total_files += item.files;
@@ -309,7 +383,11 @@ impl DeleteFlow {
     }
 
     /// 3. adım: son onaydan sonra silme. Jeton tek kullanımlıktır.
-    pub fn execute(&self, token: &str, acknowledged_irreversible: bool) -> Result<DeleteResult, FlowError> {
+    pub fn execute(
+        &self,
+        token: &str,
+        acknowledged_irreversible: bool,
+    ) -> Result<DeleteResult, FlowError> {
         let plan = {
             let mut plans = self.plans.lock();
             let plan = plans.get(token).ok_or(FlowError::UnknownToken)?;
@@ -326,7 +404,11 @@ impl DeleteFlow {
             plans.remove(token).expect("az önce bulundu")
         };
 
-        let drive = plan.summary.items.first().map(|i| i.path.chars().take(3).collect::<String>());
+        let drive = plan
+            .summary
+            .items
+            .first()
+            .map(|i| i.path.chars().take(3).collect::<String>());
         let free_before = drive.as_deref().and_then(platform::free_space);
 
         let mut res = DeleteResult {
@@ -338,65 +420,104 @@ impl DeleteFlow {
             refused: plan.summary.refused.clone(),
             completed: Vec::new(),
         };
-        for item in plan.summary.items {
-            if item.path == crate::RECYCLE_BIN_PATH {
-                match platform::empty_recycle_bin() {
-                    Ok(()) => {
+        // Günlük bir kez açılır: her öğede açıp kapatmak, büyüyen dosyanın virüs tarayıcısınca
+        // her seferinde baştan taranmasına yol açıyordu (binlerce dosyada dakikalar).
+        let mut log = self.open_log();
+        let mode = plan.summary.mode.clone();
+        let (special, rest): (Vec<PlannedItem>, Vec<PlannedItem>) = plan
+            .summary
+            .items
+            .into_iter()
+            .partition(|i| i.path == crate::RECYCLE_BIN_PATH);
+
+        for item in special {
+            match platform::empty_recycle_bin() {
+                Ok(()) => {
+                    res.deleted_files += item.files;
+                    res.deleted_bytes += item.size;
+                    Self::log(&mut log, &item, &DeleteMode::Permanent, true);
+                }
+                Err(e) => {
+                    // Zaten boşsa Windows hata döndürebilir
+                    let empty_now = platform::recycle_bin_info()
+                        .map(|(_, n)| n == 0)
+                        .unwrap_or(false);
+                    if empty_now {
                         res.deleted_files += item.files;
                         res.deleted_bytes += item.size;
-                        self.log(&item, &DeleteMode::Permanent, true);
-                    }
-                    Err(e) => {
-                        // Zaten boşsa Windows hata döndürebilir
-                        let empty_now = platform::recycle_bin_info().map(|(_, n)| n == 0).unwrap_or(false);
-                        if empty_now {
-                            res.deleted_files += item.files;
-                            res.deleted_bytes += item.size;
-                        } else {
-                            res.failures.push(Failure {
-                                path: "Geri Dönüşüm Kutusu".into(),
-                                reason: format!("Boşaltılamadı: {}", e.message()),
-                                locked_by: vec![],
-                            });
-                        }
-                        self.log(&item, &DeleteMode::Permanent, empty_now);
-                    }
-                }
-                continue;
-            }
-            // Onay ile silme arasında yol değişmiş olabilir (ör. junction'a dönüştürülmüş): yeniden denetle.
-            if let Verdict::Refused(reason) = self.protected.check(&item.path) {
-                res.refused.push(Refusal { path: item.path.clone(), reason });
-                continue;
-            }
-            let before_fail = res.failures.len();
-            match plan.summary.mode {
-                DeleteMode::Permanent => {
-                    if item.is_dir {
-                        delete_tree(&item.path, &mut res, 0);
                     } else {
-                        delete_one_file(&item.path, &mut res);
+                        res.failures.push(Failure {
+                            path: "Geri Dönüşüm Kutusu".into(),
+                            reason: format!("Boşaltılamadı: {}", e.message()),
+                            locked_by: vec![],
+                        });
                     }
+                    Self::log(&mut log, &item, &DeleteMode::Permanent, empty_now);
                 }
-                DeleteMode::RecycleBin => match trash::delete(platform::display_path(&item.path)) {
-                    Ok(()) => {
-                        res.deleted_files += item.files;
-                        res.deleted_dirs += item.dirs;
-                        res.deleted_bytes += item.size;
-                    }
-                    Err(e) => res.failures.push(Failure {
-                        path: item.path.clone(),
-                        reason: format!("Çöp Kutusu'na taşınamadı: {e}"),
-                        locked_by: Vec::new(),
-                    }),
-                },
             }
-            let ok = res.failures.len() == before_fail;
-            self.log(&item, &plan.summary.mode, ok);
+        }
+
+        // Kalıcı silmede tek tek dosyalar paralel silinir (binlerce önbellek dosyasında belirgin
+        // hız farkı); klasörler ve Geri Dönüşüm Kutusu'na taşıma (COM) sırayla yapılır.
+        let outcomes: Vec<(PlannedItem, Option<Refusal>, DeleteResult)> =
+            if mode == DeleteMode::Permanent {
+                use rayon::prelude::*;
+                let (files, dirs): (Vec<PlannedItem>, Vec<PlannedItem>) =
+                    rest.into_iter().partition(|i| !i.is_dir);
+                let mut out: Vec<_> = files
+                    .par_chunks(256)
+                    .map(|chunk| {
+                        let mut checker = self.protected.checker();
+                        chunk
+                            .iter()
+                            .map(|it| (it.clone(), process_item(&mut checker, it, &mode)))
+                            .collect::<Vec<_>>()
+                    })
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .flatten()
+                    .map(|(it, (r, p))| (it, r, p))
+                    .collect();
+                let mut checker = self.protected.checker();
+                for it in dirs {
+                    let (r, p) = process_item(&mut checker, &it, &mode);
+                    out.push((it, r, p));
+                }
+                out
+            } else {
+                let mut checker = self.protected.checker();
+                rest.into_iter()
+                    .map(|it| {
+                        let (r, p) = process_item(&mut checker, &it, &mode);
+                        (it, r, p)
+                    })
+                    .collect()
+            };
+
+        for (n, (item, refused, part)) in outcomes.into_iter().enumerate() {
+            if let Some(r) = refused {
+                res.refused.push(r);
+                continue;
+            }
+            let ok = part.failures.is_empty();
+            res.deleted_files += part.deleted_files;
+            res.deleted_dirs += part.deleted_dirs;
+            res.deleted_bytes += part.deleted_bytes;
+            res.failures.extend(part.failures);
+            Self::log(&mut log, &item, &mode, ok);
             if ok {
                 res.completed.push(item);
             }
+            if n % 1000 == 999 {
+                if let Some(w) = log.as_mut() {
+                    let _ = w.flush();
+                }
+            }
         }
+        if let Some(w) = log.as_mut() {
+            let _ = w.flush();
+        }
+        drop(log);
         // Kilitli dosyalar için kilitleyen programları bul
         for f in res.failures.iter_mut().take(50) {
             if f.locked_by.is_empty() && f.reason.contains("kullanımda") {
@@ -410,11 +531,26 @@ impl DeleteFlow {
         Ok(res)
     }
 
-    fn log(&self, item: &PlannedItem, mode: &DeleteMode, ok: bool) {
-        let Some(path) = &self.log_path else { return };
+    fn open_log(&self) -> Option<std::io::BufWriter<std::fs::File>> {
+        let path = self.log_path.as_ref()?;
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .ok()
+            .map(|f| std::io::BufWriter::with_capacity(256 * 1024, f))
+    }
+
+    fn log(
+        w: &mut Option<std::io::BufWriter<std::fs::File>>,
+        item: &PlannedItem,
+        mode: &DeleteMode,
+        ok: bool,
+    ) {
+        let Some(w) = w.as_mut() else { return };
         let entry = serde_json::json!({
             "time": chrono::Local::now().to_rfc3339(),
             "path": item.path,
@@ -425,9 +561,7 @@ impl DeleteFlow {
             "mode": mode,
             "ok": ok,
         });
-        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-            let _ = writeln!(f, "{entry}");
-        }
+        let _ = writeln!(w, "{entry}");
     }
 }
 
@@ -441,12 +575,70 @@ fn reason_for(e: &windows::core::Error) -> String {
     }
 }
 
-fn delete_one_file(path: &str, res: &mut DeleteResult) {
-    let attrs = platform::file_attributes(path).unwrap_or(0);
-    let size = if attrs & (platform::ATTR_REPARSE_POINT | platform::ATTR_RECALL_ON_DATA_ACCESS | platform::ATTR_OFFLINE) != 0 {
+/// Tek bir planlı öğeyi siler (ya da taşır). Onay ile silme arasında yol değişmiş olabilir
+/// (ör. junction'a dönüştürülmüş): bu yüzden güvenlik denetimi burada yeniden yapılır.
+fn process_item(
+    checker: &mut crate::safety::Checker,
+    item: &PlannedItem,
+    mode: &DeleteMode,
+) -> (Option<Refusal>, DeleteResult) {
+    let mut part = DeleteResult {
+        deleted_files: 0,
+        deleted_dirs: 0,
+        deleted_bytes: 0,
+        freed_bytes: None,
+        failures: Vec::new(),
+        refused: Vec::new(),
+        completed: Vec::new(),
+    };
+    let info = platform::attrs_and_size(&item.path);
+    if let Verdict::Refused(reason) = checker.check(&item.path, info.map(|i| i.0)) {
+        return (
+            Some(Refusal {
+                path: item.path.clone(),
+                reason,
+            }),
+            part,
+        );
+    }
+    match mode {
+        DeleteMode::Permanent => {
+            if item.is_dir {
+                delete_tree(&item.path, &mut part, 0);
+            } else {
+                delete_one_file(&item.path, info, &mut part);
+            }
+        }
+        DeleteMode::RecycleBin => match trash::delete(platform::display_path(&item.path)) {
+            Ok(()) => {
+                part.deleted_files += item.files;
+                part.deleted_dirs += item.dirs;
+                part.deleted_bytes += item.size;
+            }
+            Err(e) => part.failures.push(Failure {
+                path: item.path.clone(),
+                reason: format!("Çöp Kutusu'na taşınamadı: {e}"),
+                locked_by: Vec::new(),
+            }),
+        },
+    }
+    (None, part)
+}
+
+/// `info`: önceden okunmuş (öznitelik, boyut); yoksa dosya açılmadan okunur.
+fn delete_one_file(path: &str, info: Option<(u32, u64)>, res: &mut DeleteResult) {
+    let (attrs, raw_size) = info
+        .or_else(|| platform::attrs_and_size(path))
+        .unwrap_or((0, 0));
+    let size = if attrs
+        & (platform::ATTR_REPARSE_POINT
+            | platform::ATTR_RECALL_ON_DATA_ACCESS
+            | platform::ATTR_OFFLINE)
+        != 0
+    {
         0
     } else {
-        std::fs::metadata(platform::long_path(path)).map(|m| m.len()).unwrap_or(0)
+        raw_size
     };
     platform::clear_readonly(path, attrs);
     match platform::delete_file(path) {
@@ -454,7 +646,11 @@ fn delete_one_file(path: &str, res: &mut DeleteResult) {
             res.deleted_files += 1;
             res.deleted_bytes += size;
         }
-        Err(e) => res.failures.push(Failure { path: path.into(), reason: reason_for(&e), locked_by: Vec::new() }),
+        Err(e) => res.failures.push(Failure {
+            path: path.into(),
+            reason: reason_for(&e),
+            locked_by: Vec::new(),
+        }),
     }
 }
 
@@ -469,12 +665,16 @@ fn delete_tree(path: &str, res: &mut DeleteResult, depth: usize) {
                     if e.is_dir() {
                         delete_tree(&p, res, depth + 1);
                     } else {
-                        delete_one_file(&p, res);
+                        delete_one_file(&p, None, res);
                     }
                 }
             }
             Err(e) => {
-                res.failures.push(Failure { path: path.into(), reason: reason_for(&e), locked_by: Vec::new() });
+                res.failures.push(Failure {
+                    path: path.into(),
+                    reason: reason_for(&e),
+                    locked_by: Vec::new(),
+                });
                 return;
             }
         }
@@ -482,14 +682,23 @@ fn delete_tree(path: &str, res: &mut DeleteResult, depth: usize) {
     platform::clear_readonly(path, attrs);
     match platform::remove_dir(path) {
         Ok(()) => res.deleted_dirs += 1,
-        Err(e) => res.failures.push(Failure { path: path.into(), reason: reason_for(&e), locked_by: Vec::new() }),
+        Err(e) => res.failures.push(Failure {
+            path: path.into(),
+            reason: reason_for(&e),
+            locked_by: Vec::new(),
+        }),
     }
 }
 
 /// Günlükteki kayıtları en yeniden eskiye döndürür.
 pub fn read_log(path: &PathBuf, limit: usize) -> Vec<serde_json::Value> {
-    let Ok(text) = std::fs::read_to_string(path) else { return Vec::new() };
-    let mut v: Vec<serde_json::Value> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let mut v: Vec<serde_json::Value> = text
+        .lines()
+        .filter_map(|l| serde_json::from_str(l).ok())
+        .collect();
     v.reverse();
     v.truncate(limit);
     v
