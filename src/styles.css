@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  DiskPilot tasarım belirteçleri.
+  Yüzeyler Windows 11 Mica'nın üstünde yarı saydamdır; Mica yoksa (Windows 10, tarayıcı) düz renge düşer.
+  Vurgu rengi "kobalt": gösterge ibresi ve birincil eylemler. Tehlike kırmızısı yalnızca silmede.
+*/
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: #ffffff;
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+
+  --color-app: var(--app-bg);
+  --color-pane: var(--pane);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-hover: var(--hover);
+  --color-press: var(--press);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  color-scheme: light;
+  --app-bg: #eef0f4;
+  --pane: #f9fafb;
+  --raised: #ffffff;
+  --sunken: #f1f3f6;
+  --hover: rgba(15, 23, 42, 0.045);
+  --press: rgba(15, 23, 42, 0.08);
+  --line: rgba(15, 23, 42, 0.09);
+  --line-strong: rgba(15, 23, 42, 0.16);
+
+  --ink: #141820;
+  --ink-2: #4a5263;
+  --ink-3: #6f7889;
+
+  --accent: #2a55e0;
+  --accent-strong: #1f44c2;
+  --accent-soft: rgba(42, 85, 224, 0.1);
+  --danger: #c8323a;
+  --danger-soft: rgba(200, 50, 58, 0.09);
+  --warn: #a35f00;
+  --warn-soft: rgba(214, 133, 0, 0.12);
+  --ok: #187a44;
+  --ok-soft: rgba(24, 122, 68, 0.1);
+
+  --shadow-pop: 0 8px 28px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.dark {
+  color-scheme: dark;
+  --app-bg: #1b1d22;
+  --pane: #212329;
+  --raised: #2a2d34;
+  --sunken: #1a1c21;
+  --hover: rgba(255, 255, 255, 0.055);
+  --press: rgba(255, 255, 255, 0.09);
+  --line: rgba(255, 255, 255, 0.085);
+  --line-strong: rgba(255, 255, 255, 0.16);
+
+  --ink: #eceef2;
+  --ink-2: #b3b9c5;
+  --ink-3: #8b93a2;
+
+  --accent: #7b96ff;
+  --accent-strong: #98adff;
+  --accent-soft: rgba(123, 150, 255, 0.14);
+  --danger: #ff6b70;
+  --danger-soft: rgba(255, 107, 112, 0.12);
+  --warn: #f2b048;
+  --warn-soft: rgba(242, 176, 72, 0.13);
+  --ok: #4cc983;
+  --ok-soft: rgba(76, 201, 131, 0.12);
+
+  --shadow-pop: 0 12px 36px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+/* Mica: pencere arka planını Windows çizer, bizim yüzeylerimiz yarı saydam olur. */
+html.mica {
+  --app-bg: transparent;
+  --pane: rgba(255, 255, 255, 0.62);
+  --sunken: rgba(243, 245, 248, 0.6);
+}
+html.mica.dark {
+  --pane: rgba(36, 38, 44, 0.62);
+  --sunken: rgba(22, 24, 28, 0.5);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--app-bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+/* Boyutlar ve sayılar hizalı dursun */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Klavye odağı her zaman görünür */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.selectable {
+  user-select: text;
+}
+
+/* İnce, temaya uyan kaydırma çubukları */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 8px;
+  border: 4px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ink-3);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes dp-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+.dp-indeterminate {
+  animation: dp-indeterminate 1.4s var(--ease-out-soft) infinite;
+}
+
+@keyframes dp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.dp-spin {
+  animation: dp-spin 0.9s linear infinite;
+}

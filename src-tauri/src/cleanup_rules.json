@@ -1,0 +1,184 @@
+{
+  "rulesVersion": 1,
+  "globalNever": [
+    "Login Data*", "Cookies*", "History*", "Bookmarks*", "Web Data*", "Local State", "Preferences",
+    "Secure Preferences", "Favicons*", "Top Sites*", "Shortcuts*", "Sessions", "Session Storage",
+    "key3.db", "key4.db", "logins.json", "logins-backup.json", "cert9.db", "places.sqlite*", "formhistory.sqlite*",
+    "cookies.sqlite*", "*.kdbx", "*.pst", "*.ost", "*.doc", "*.docx", "*.xls", "*.xlsx", "*.ppt", "*.pptx",
+    "*.odt", "*.ods", "*.pdf", "*.psd", "*.wallet", "wallet.dat"
+  ],
+  "rules": [
+    {
+      "id": "user-temp", "category": "temp", "app": "Windows (kullanıcı)",
+      "paths": ["%TEMP%"], "recursive": true, "minAgeHours": 24,
+      "rationale": "Kullanıcının geçici dosya klasörü. Uygulamalar buraya yalnızca geçici veri yazar; Windows Disk Temizleme de bu konumu temizler. Son 24 saatte değişen dosyalar, çalışan kurulumlar bozulmasın diye atlanır.",
+      "reference": "Microsoft: GetTempPath / Disk Temizleme 'Geçici dosyalar'"
+    },
+    {
+      "id": "windows-temp", "category": "temp", "app": "Windows (sistem)",
+      "paths": ["%WINDIR%\\Temp"], "recursive": true, "minAgeHours": 24, "requiresAdmin": true,
+      "rationale": "Sistem geçici klasörü; servis ve kurulumların geçici dosyaları. Son 24 saatte değişenler atlanır.",
+      "reference": "Microsoft: Disk Temizleme 'Geçici dosyalar'"
+    },
+    {
+      "id": "discord-cache", "category": "appcache", "app": "Discord",
+      "paths": ["%APPDATA%\\discord\\Cache\\Cache_Data", "%APPDATA%\\discord\\Code Cache", "%APPDATA%\\discord\\GPUCache"],
+      "recursive": true, "processGuard": ["Discord.exe"],
+      "rationale": "Discord (Electron/Chromium) disk ve kod önbelleği; silinince uygulama gerektiğinde yeniden indirir/derler. Hesap ve ayarlar bu klasörlerde değildir.",
+      "reference": "Chromium disk cache (Cache_Data, Code Cache, GPUCache)"
+    },
+    {
+      "id": "slack-cache", "category": "appcache", "app": "Slack",
+      "paths": ["%APPDATA%\\Slack\\Cache\\Cache_Data", "%APPDATA%\\Slack\\Code Cache", "%APPDATA%\\Slack\\GPUCache"],
+      "recursive": true, "processGuard": ["slack.exe"],
+      "rationale": "Slack (Electron/Chromium) önbelleği; yeniden oluşturulur. Oturum ve mesaj verisi bu klasörlerde değildir.",
+      "reference": "Chromium disk cache"
+    },
+    {
+      "id": "teams-classic-cache", "category": "appcache", "app": "Microsoft Teams (klasik)",
+      "paths": ["%APPDATA%\\Microsoft\\Teams\\Cache", "%APPDATA%\\Microsoft\\Teams\\Code Cache", "%APPDATA%\\Microsoft\\Teams\\GPUCache"],
+      "recursive": true, "processGuard": ["Teams.exe"],
+      "rationale": "Klasik Teams'in Chromium önbellek klasörleri; Microsoft'un önbellek temizleme yönergesinde silinmesi önerilen klasörlerdir.",
+      "reference": "Microsoft Learn: Clear the Teams client cache"
+    },
+    {
+      "id": "vscode-cache", "category": "appcache", "app": "Visual Studio Code",
+      "paths": ["%APPDATA%\\Code\\Cache\\Cache_Data", "%APPDATA%\\Code\\CachedData", "%APPDATA%\\Code\\Code Cache", "%APPDATA%\\Code\\GPUCache"],
+      "recursive": true, "processGuard": ["Code.exe"],
+      "rationale": "VS Code'un Chromium önbelleği ve derlenmiş kod önbelleği (CachedData); açılışta yeniden oluşturulur. Ayarlar (User) ve eklentiler bu klasörlerde değildir.",
+      "reference": "Electron/Chromium önbellek klasörleri"
+    },
+    {
+      "id": "spotify-storage", "category": "appcache", "app": "Spotify",
+      "paths": ["%LOCALAPPDATA%\\Spotify\\Storage"],
+      "recursive": true, "processGuard": ["Spotify.exe"],
+      "rationale": "Spotify'ın akış önbelleği; çalınan şarkılar gerektiğinde yeniden indirilir. Çevrimdışı indirilenler bu klasörde değildir.",
+      "reference": "Spotify: 'Storage' önbellek konumu (Ayarlar → Depolama → Önbelleği temizle ile aynı)"
+    },
+    {
+      "id": "steam-httpcache", "category": "appcache", "app": "Steam",
+      "paths": ["%ProgramFiles(x86)%\\Steam\\appcache\\httpcache", "%LOCALAPPDATA%\\Steam\\htmlcache"],
+      "recursive": true, "processGuard": ["steam.exe", "steamwebhelper.exe"],
+      "rationale": "Steam istemcisinin web/HTTP önbelleği; Steam'in 'İndirme önbelleğini temizle' işleminin kapsadığı türden verilerdir. Oyun dosyaları ve kayıtlar bu klasörlerde değildir.",
+      "reference": "Steam istemci önbellek klasörleri"
+    },
+    {
+      "id": "gpu-shader-cache", "category": "appcache", "app": "GPU gölgelendirici önbelleği (NVIDIA / AMD / DirectX)",
+      "paths": [
+        "%LOCALAPPDATA%\\NVIDIA\\DXCache", "%LOCALAPPDATA%\\NVIDIA\\GLCache",
+        "%LOCALAPPDATA%\\AMD\\DxCache", "%LOCALAPPDATA%\\AMD\\DxcCache", "%LOCALAPPDATA%\\AMD\\VkCache",
+        "%LOCALAPPDATA%\\D3DSCache"
+      ],
+      "recursive": true,
+      "rationale": "Ekran kartı sürücüsünün derlenmiş gölgelendirici önbelleği; oyun/uygulama ilk açılışta yeniden derler (ilk açılış biraz yavaşlayabilir). Windows Disk Temizleme 'DirectX Gölgelendirici Önbelleği' ile aynı türdür.",
+      "reference": "Microsoft: Disk Temizleme 'DirectX Shader Cache'"
+    },
+    {
+      "id": "thumbnail-cache", "category": "appcache", "app": "Windows küçük resim önbelleği",
+      "paths": ["%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer"], "recursive": false,
+      "include": ["thumbcache_*.db", "iconcache_*.db"],
+      "rationale": "Gezgin'in küçük resim/ikon önbelleği; silinince klasörler açıldıkça yeniden oluşturulur. Kullanımdaki önbellek dosyaları atlanır.",
+      "reference": "Microsoft: Disk Temizleme 'Küçük resimler'"
+    },
+    {
+      "id": "chrome-cache", "category": "browser", "app": "Google Chrome",
+      "paths": [
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Cache\\Cache_Data",
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Code Cache",
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\GPUCache",
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\ShaderCache",
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\GrShaderCache"
+      ],
+      "recursive": true, "processGuard": ["chrome.exe"],
+      "rationale": "Chrome'un disk, kod ve GPU önbelleği; sayfalar yeniden ziyaret edildikçe yeniden oluşur. Şifreler, çerezler, geçmiş ve yer imleri bu klasörlerde değildir ve ayrıca hariç tutma listesiyle korunur.",
+      "reference": "Chromium disk cache tasarımı"
+    },
+    {
+      "id": "edge-cache", "category": "browser", "app": "Microsoft Edge",
+      "paths": [
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Cache\\Cache_Data",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Code Cache",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\GPUCache",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\ShaderCache",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\GrShaderCache"
+      ],
+      "recursive": true, "processGuard": ["msedge.exe"],
+      "rationale": "Edge'in (Chromium) önbellek klasörleri; yeniden oluşturulur. Şifre, çerez, geçmiş, yer imi dokunulmaz.",
+      "reference": "Chromium disk cache tasarımı"
+    },
+    {
+      "id": "brave-cache", "category": "browser", "app": "Brave",
+      "paths": [
+        "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Cache\\Cache_Data",
+        "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Code Cache",
+        "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\GPUCache"
+      ],
+      "recursive": true, "processGuard": ["brave.exe"],
+      "rationale": "Brave'in (Chromium) önbellek klasörleri; yeniden oluşturulur.",
+      "reference": "Chromium disk cache tasarımı"
+    },
+    {
+      "id": "vivaldi-cache", "category": "browser", "app": "Vivaldi",
+      "paths": [
+        "%LOCALAPPDATA%\\Vivaldi\\User Data\\*\\Cache\\Cache_Data",
+        "%LOCALAPPDATA%\\Vivaldi\\User Data\\*\\Code Cache",
+        "%LOCALAPPDATA%\\Vivaldi\\User Data\\*\\GPUCache"
+      ],
+      "recursive": true, "processGuard": ["vivaldi.exe"],
+      "rationale": "Vivaldi'nin (Chromium) önbellek klasörleri; yeniden oluşturulur.",
+      "reference": "Chromium disk cache tasarımı"
+    },
+    {
+      "id": "opera-cache", "category": "browser", "app": "Opera / Opera GX",
+      "paths": [
+        "%LOCALAPPDATA%\\Opera Software\\Opera Stable\\Cache\\Cache_Data",
+        "%LOCALAPPDATA%\\Opera Software\\Opera GX Stable\\Cache\\Cache_Data",
+        "%APPDATA%\\Opera Software\\Opera Stable\\Code Cache",
+        "%APPDATA%\\Opera Software\\Opera GX Stable\\Code Cache"
+      ],
+      "recursive": true, "processGuard": ["opera.exe"],
+      "rationale": "Opera'nın (Chromium) önbellek klasörleri; yeniden oluşturulur.",
+      "reference": "Chromium disk cache tasarımı"
+    },
+    {
+      "id": "firefox-cache", "category": "browser", "app": "Mozilla Firefox",
+      "paths": ["%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\cache2"],
+      "recursive": true, "processGuard": ["firefox.exe"],
+      "rationale": "Firefox'un disk önbelleği (cache2) yerel profil klasöründedir; şifreler, çerezler ve geçmiş Roaming profilindedir ve dokunulmaz.",
+      "reference": "Mozilla: profil ve önbellek konumları"
+    },
+    {
+      "id": "wer-user", "category": "logs", "app": "Windows Hata Raporlama (kullanıcı)",
+      "paths": ["%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportArchive", "%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportQueue"],
+      "recursive": true,
+      "rationale": "Gönderilmiş/kuyrukta bekleyen hata raporları. Windows Disk Temizleme 'Windows Hata Raporlama dosyaları' ile aynı kapsam.",
+      "reference": "Microsoft: Disk Temizleme 'Windows Hata Raporlama'"
+    },
+    {
+      "id": "wer-system", "category": "logs", "app": "Windows Hata Raporlama (sistem)",
+      "paths": ["%ProgramData%\\Microsoft\\Windows\\WER\\ReportArchive", "%ProgramData%\\Microsoft\\Windows\\WER\\ReportQueue"],
+      "recursive": true, "requiresAdmin": true,
+      "rationale": "Sistem genelindeki hata raporları; Disk Temizleme ile aynı kapsam.",
+      "reference": "Microsoft: Disk Temizleme 'Windows Hata Raporlama'"
+    },
+    {
+      "id": "crash-dumps", "category": "logs", "app": "Uygulama çökme dökümleri",
+      "paths": ["%LOCALAPPDATA%\\CrashDumps"], "recursive": true, "include": ["*.dmp"],
+      "rationale": "Çöken uygulamaların bellek dökümleri (.dmp); yalnızca hata ayıklama için kullanılır ve çoğu zaman yüzlerce MB tutar.",
+      "reference": "Microsoft: Windows Error Reporting LocalDumps (varsayılan %LOCALAPPDATA%\\CrashDumps)"
+    },
+    {
+      "id": "cbs-persist-logs", "category": "logs", "app": "Windows bileşen bakım günlükleri",
+      "paths": ["%WINDIR%\\Logs\\CBS"], "recursive": false, "include": ["CbsPersist_*.log", "CbsPersist_*.cab"], "requiresAdmin": true,
+      "rationale": "CBS'nin arşive aldığı eski günlükler (CbsPersist_*). Etkin günlük (CBS.log) kapsam dışıdır.",
+      "reference": "Microsoft: CBS.log döndürme davranışı"
+    },
+    {
+      "id": "wu-download", "category": "wucache", "app": "Windows Update",
+      "paths": ["%WINDIR%\\SoftwareDistribution\\Download"], "recursive": true, "requiresAdmin": true,
+      "serviceGuard": ["wuauserv", "bits"],
+      "rationale": "Windows Update'in indirdiği ve kurduğu güncelleme paketlerinin önbelleği. Microsoft'un sorun giderme yönergesinde, servis durdurulmuşken silinebilir. Gerekirse yeniden indirilir.",
+      "reference": "Microsoft Learn: Windows Update sorun giderme (SoftwareDistribution\\Download)"
+    }
+  ]
+}
