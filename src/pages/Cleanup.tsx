@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Apps20Regular,
   ArrowClockwise20Regular,
@@ -38,33 +38,83 @@ const META: Record<string, { icon: ReactNode; desc: string }> = {
   wucache: { icon: <Box20Regular />, desc: "İndirilmiş Windows güncelleme dosyaları. Güncelleme sürerken temizlenmez." },
 };
 
+/** Sayfadan çıkıp dönünce sonuç ve seçimler kaybolmasın (uygulama açık kaldıkça). */
+type Saved = {
+  res: CleanupScanResult;
+  cats: Set<string>;
+  excludedRules: Set<string>;
+  excludedPaths: Set<string>;
+  recycle: boolean;
+  leftSel: Set<string>;
+};
+let saved: Saved | null = null;
+/** Sayfadan çıkılırken süren tarama; dönünce sonucu beklenir. */
+let pending: Promise<CleanupScanResult> | null = null;
+
 export function Cleanup() {
   const deleteMode = useApp((s) => s.deleteMode);
-  const [res, setRes] = useState<CleanupScanResult | null>(null);
-  const [scanning, setScanning] = useState(false);
-  const [cats, setCats] = useState<Set<string>>(new Set());
-  const [excludedRules, setExcludedRules] = useState<Set<string>>(new Set());
-  const [excludedPaths, setExcludedPaths] = useState<Set<string>>(new Set());
-  const [recycle, setRecycle] = useState(true);
-  const [leftSel, setLeftSel] = useState<Set<string>>(new Set());
+  const [res, setRes] = useState<CleanupScanResult | null>(saved?.res ?? null);
+  const [scanning, setScanning] = useState(pending !== null);
+  const [cats, setCats] = useState<Set<string>>(saved?.cats ?? new Set());
+  const [excludedRules, setExcludedRules] = useState<Set<string>>(saved?.excludedRules ?? new Set());
+  const [excludedPaths, setExcludedPaths] = useState<Set<string>>(saved?.excludedPaths ?? new Set());
+  const [recycle, setRecycle] = useState(saved?.recycle ?? true);
+  const [leftSel, setLeftSel] = useState<Set<string>>(saved?.leftSel ?? new Set());
   const [open, setOpen] = useState<string | null>(null);
   const [files, setFiles] = useState<{ category: string; rule: string | null; title: string } | null>(null);
 
-  async function run() {
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  // Seçim değiştikçe saklanır
+  useEffect(() => {
+    if (res) saved = { res, cats, excludedRules, excludedPaths, recycle, leftSel };
+  }, [res, cats, excludedRules, excludedPaths, recycle, leftSel]);
+
+  async function wait(p: Promise<CleanupScanResult>) {
     setScanning(true);
     try {
-      const r = await api.cleanupScan();
-      setRes(r);
-      setCats(new Set(r.categories.filter((c) => DEFAULT_ON.has(c.id) && c.size > 0).map((c) => c.id)));
-      setExcludedRules(new Set());
-      setExcludedPaths(new Set());
-      setRecycle(r.recycleBinItems > 0);
-      setLeftSel(new Set());
+      const r = await p;
+      // Varsayılan seçimler; sayfa bu sırada kapandıysa da saklanır, dönünce gösterilir
+      const s: Saved = {
+        res: r,
+        cats: new Set(r.categories.filter((c) => DEFAULT_ON.has(c.id) && c.size > 0).map((c) => c.id)),
+        excludedRules: new Set(r.categories.flatMap((c) => c.rules.filter((x) => x.defaultOff).map((x) => x.id))),
+        excludedPaths: new Set(),
+        recycle: r.recycleBinItems > 0,
+        leftSel: new Set(),
+      };
+      saved = s;
+      if (mounted.current) {
+        setRes(s.res);
+        setCats(s.cats);
+        setExcludedRules(s.excludedRules);
+        setExcludedPaths(s.excludedPaths);
+        setRecycle(s.recycle);
+        setLeftSel(s.leftSel);
+      }
     } catch (e) {
       toast({ kind: "error", title: "Temizlik taraması tamamlanamadı", detail: errorText(e) });
     } finally {
-      setScanning(false);
+      if (pending === p) pending = null;
+      if (mounted.current) setScanning(false);
     }
+  }
+
+  // Sayfadan çıkılırken süren tarama varsa, dönüldüğünde onun sonucu beklenir
+  useEffect(() => {
+    if (pending) void wait(pending);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function run() {
+    pending = api.cleanupScan();
+    await wait(pending);
   }
 
   const categories = useMemo(
@@ -237,6 +287,7 @@ export function Cleanup() {
                             <div className="min-w-0 flex-1">
                               <p className="flex items-center gap-2 text-sm font-medium">
                                 {r.app}
+                                {r.defaultOff && !r.blocked && <Badge>Seçili gelmez</Badge>}
                                 {r.blocked && (
                                   <Badge tone="warn" icon={<LockClosed16Regular />}>
                                     Şu an temizlenemez

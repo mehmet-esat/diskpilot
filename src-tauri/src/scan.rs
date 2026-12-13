@@ -432,21 +432,26 @@ fn scan_dir<'s>(shared: &'s Arc<Shared>, s: &rayon::Scope<'s>, node: u32, path: 
             }
             own_size += e.size;
             shared.progress.bytes.fetch_add(e.size, Ordering::Relaxed);
-            let ent = local_ext.entry(ext_of(&e.name)).or_default();
-            ent.0 += e.size;
-            ent.1 += 1;
 
+            let mut repeat = false;
             if let Some(maps) = &shared.file_ids {
                 if e.file_id != 0 {
                     let shard = &maps[(e.file_id as usize) % ID_SHARDS];
                     let mut m = shard.lock();
                     if m.contains_key(&e.file_id) {
                         drop(m);
+                        repeat = true;
                         shared.hardlink_hits.lock().push((e.file_id, e.size, node));
                     } else {
                         m.insert(e.file_id, node);
                     }
                 }
+            }
+            // Sabit bağın ikinci ve sonraki adları tür istatistiğinde yeniden sayılmaz.
+            if !repeat {
+                let ent = local_ext.entry(ext_of(&e.name)).or_default();
+                ent.0 += e.size;
+                ent.1 += 1;
             }
             if e.size > shared.top_threshold.load(Ordering::Relaxed) {
                 let mut top = shared.top.lock();

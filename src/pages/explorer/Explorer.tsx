@@ -94,7 +94,7 @@ export function Explorer() {
       <ScanHeader />
 
       <div className="flex min-h-0 flex-1 gap-4 px-8 pb-6">
-        <section className="flex min-w-0 flex-[1.2] flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-[var(--shadow-card)]">
+        <section className="flex min-w-0 flex-[1.55] flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-[var(--shadow-card)]">
           <div className="flex h-11 shrink-0 items-center gap-3 border-b border-line px-3">
             <nav aria-label="Konum" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden text-[13px]">
               {crumbs.map((c, i) => (
@@ -155,7 +155,7 @@ export function Explorer() {
           )}
         </section>
 
-        <section className="flex min-w-[360px] flex-1 flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-[var(--shadow-card)]">
+        <section className="flex min-w-[340px] flex-1 flex-col overflow-hidden rounded-xl border border-line bg-raised shadow-[var(--shadow-card)]">
           <SidePanel
             focus={focus}
             revision={scan.revision}

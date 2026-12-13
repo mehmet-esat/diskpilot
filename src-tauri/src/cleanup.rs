@@ -40,6 +40,9 @@ pub struct Rule {
     pub service_guard: Vec<String>,
     #[serde(default)]
     pub requires_admin: bool,
+    /// Kategori seçilse bile bu kural varsayılan olarak seçili gelmez (kullanıcı açıkça seçmeli).
+    #[serde(default)]
+    pub default_off: bool,
     pub rationale: String,
     pub reference: String,
 }
@@ -185,6 +188,7 @@ pub struct RuleResult {
     pub count: u64,
     pub skipped_recent: u64,
     pub blocked: Option<String>,
+    pub default_off: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -253,6 +257,7 @@ pub fn run_rule(rule: &Rule, global_never: &[String], env: &Env, flags: &ScanFla
         count: 0,
         skipped_recent: 0,
         blocked: None,
+        default_off: rule.default_off,
     };
     let mut files = Vec::new();
     let never: Vec<String> = global_never.iter().chain(rule.never.iter()).cloned().collect();
@@ -340,6 +345,8 @@ mod tests {
             }
             assert!(["temp", "appcache", "browser", "logs", "wucache"].contains(&r.category.as_str()));
         }
+        // Silinmesi oyunlarda takılmaya yol açan önbellek varsayılan olarak seçili gelmez
+        assert!(rf.rules.iter().find(|r| r.id == "gpu-shader-cache").unwrap().default_off);
     }
 
     /// Sahte bir profil kökü kurar; gerçek kullanıcı dosyalarına dokunulmaz.

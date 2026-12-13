@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { DataPie20Regular, DataTreemap20Regular, Document20Regular, DocumentBulletList20Regular, Open20Regular } from "@fluentui/react-icons";
+import { Open20Regular } from "@fluentui/react-icons";
 import { Treemap } from "../../components/viz/Treemap";
 import { Sunburst } from "../../components/viz/Sunburst";
 import { SlotMap } from "../../components/viz/palette";
@@ -59,10 +59,10 @@ export function SidePanel({
           value={tab}
           onChange={setTab}
           options={[
-            { value: "treemap", label: "Kutu haritası", icon: <DataTreemap20Regular className="text-[16px]" /> },
-            { value: "sunburst", label: "Halka", icon: <DataPie20Regular className="text-[16px]" /> },
-            { value: "largest", label: "En büyükler", icon: <Document20Regular className="text-[16px]" /> },
-            { value: "types", label: "Türler", icon: <DocumentBulletList20Regular className="text-[16px]" /> },
+            { value: "treemap", label: "Kutu haritası" },
+            { value: "sunburst", label: "Halka" },
+            { value: "largest", label: "En büyükler" },
+            { value: "types", label: "Türler" },
           ]}
         />
       </div>

@@ -70,7 +70,8 @@
         "%LOCALAPPDATA%\\D3DSCache"
       ],
       "recursive": true,
-      "rationale": "Ekran kartı sürücüsünün derlenmiş gölgelendirici önbelleği; oyun/uygulama ilk açılışta yeniden derler (ilk açılış biraz yavaşlayabilir). Windows Disk Temizleme 'DirectX Gölgelendirici Önbelleği' ile aynı türdür.",
+      "defaultOff": true,
+      "rationale": "Ekran kartı sürücüsünün derlenmiş gölgelendirici önbelleği; Windows Disk Temizleme 'DirectX Gölgelendirici Önbelleği' ile aynı türdür. Silinince kendiliğinden yeniden oluşur, ama oyunlar ilk açılışlarda gölgelendiricileri yeniden derlerken takılabilir. Bu yüzden seçili gelmez.",
       "reference": "Microsoft: Disk Temizleme 'DirectX Shader Cache'"
     },
     {

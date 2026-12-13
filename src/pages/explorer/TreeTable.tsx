@@ -25,7 +25,7 @@ export interface FlatRow {
 
 const ROW_H = 34;
 
-export function rowKey(r: Row) {
+function rowKey(r: Row) {
   return r.kind === "dir" ? `d:${r.id}` : `f:${r.id}:${r.name}`;
 }
 
@@ -196,8 +196,8 @@ export function TreeTable({
   const loaded = cache.has(focus);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="grid h-9 shrink-0 grid-cols-[36px_minmax(0,1fr)_132px_92px_76px_104px] items-center border-b border-line pr-3">
+    <div className="@container flex h-full min-h-0 flex-col">
+      <div className="grid h-9 shrink-0 grid-cols-[36px_minmax(0,1fr)_84px_56px] @min-[540px]:grid-cols-[36px_minmax(0,1fr)_100px_84px_60px] @min-[720px]:grid-cols-[36px_minmax(0,1fr)_116px_88px_64px_100px] items-center border-b border-line pr-3">
         <div className="flex justify-center">
           <Checkbox
             checked={allTopSelected}
@@ -211,10 +211,10 @@ export function TreeTable({
           />
         </div>
         {head("name", "Ad")}
-        <span className="pl-1 text-[12px] font-semibold text-ink-2">Pay</span>
+        <span className="hidden pl-1 text-[12px] font-semibold text-ink-2 @min-[540px]:block">Pay</span>
         <div className="pr-1">{head("size", "Boyut", "right")}</div>
         <div className="pr-1">{head("files", "Dosya", "right")}</div>
-        <div className="pr-1">{head("mtime", "Değiştirme", "right")}</div>
+        <div className="hidden pr-1 @min-[720px]:block">{head("mtime", "Değiştirme", "right")}</div>
       </div>
 
       <div
@@ -300,7 +300,7 @@ const TreeRow = memo(function TreeRow({
   return (
     <div
       className={cx(
-        "group grid h-full grid-cols-[36px_minmax(0,1fr)_132px_92px_76px_104px] items-center pr-3 text-[13px]",
+        "group grid h-full grid-cols-[36px_minmax(0,1fr)_84px_56px] @min-[540px]:grid-cols-[36px_minmax(0,1fr)_100px_84px_60px] @min-[720px]:grid-cols-[36px_minmax(0,1fr)_116px_88px_64px_100px] items-center pr-3 text-[13px]",
         selected ? "bg-accent-soft" : "hover:bg-hover",
         active && "shadow-[inset_2px_0_0_var(--accent)]",
       )}
@@ -361,13 +361,13 @@ const TreeRow = memo(function TreeRow({
           </span>
         )}
       </div>
-      <div className="flex items-center gap-2 pr-3 pl-1">
+      <div className="hidden items-center gap-2 pr-3 pl-1 @min-[540px]:flex">
         <SizeBar pct={r.pctParent} className="flex-1" />
         <span className="num w-11 text-right text-[12px] text-ink-2">{formatPercent(r.pctParent)}</span>
       </div>
       <span className="num pr-1 text-right font-medium">{formatBytes(r.size)}</span>
       <span className="num pr-1 text-right text-ink-2">{isDir ? formatCount(r.files) : ""}</span>
-      <span className="num pr-1 text-right text-ink-2">{formatDate(r.mtime)}</span>
+      <span className="num hidden pr-1 text-right text-ink-2 @min-[720px]:block">{formatDate(r.mtime)}</span>
     </div>
   );
 });

@@ -152,6 +152,10 @@ fn hardlinks_counted_once_and_deterministically() {
     let t = run_scan(r, 4);
     let top = t.top_files.lock();
     assert_eq!(top.iter().filter(|f| f.size == 50_000).count(), 1);
+    // Tür istatistiğinde de bir kez sayılır (3 ad + 1 ayrı dosya = 2 dosya, 50.010 bayt)
+    let ext = t.ext_stats.lock();
+    let bin = ext.iter().find(|e| e.ext == "bin").expect(".bin türü");
+    assert_eq!((bin.size, bin.count), (50_010, 2), "sabit bağ türlerde iki kez sayılmamalı");
 }
 
 #[test]

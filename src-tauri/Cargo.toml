@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "diskpilot"
 version = "0.1.0"
 description = "DiskPilot - Windows disk analizi ve temizlik"

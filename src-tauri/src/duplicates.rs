@@ -122,7 +122,11 @@ pub fn find(opts: &DupOptions, prog: &DupProgress, cancel: &AtomicBool) -> Vec<D
     let skips = system_skips();
     let mut cands = Vec::new();
     for r in &opts.roots {
-        walk(r, opts, &skips, &mut cands, prog, cancel, 0);
+        // Kullanıcının bilerek seçtiği klasör bir sistem klasörünün içindeyse o klasör atlanmaz;
+        // yalnızca seçilen klasörün altında kalan sistem klasörleri atlanır.
+        let rl = r.trim_end_matches('\\').to_lowercase();
+        let eff: Vec<String> = skips.iter().filter(|s| rl != **s && !rl.starts_with(&format!("{s}\\"))).cloned().collect();
+        walk(r, opts, &eff, &mut cands, prog, cancel, 0);
     }
     // Aynı dosyanın sabit bağlantıları (aynı kimlik) yinelenen sayılmaz.
     let mut seen_ids = HashSet::new();
@@ -259,6 +263,11 @@ mod tests {
         assert_eq!(g_big.wasted, 300_000);
         let g_small = groups.iter().find(|g| g.size == 11).unwrap();
         assert_eq!(g_small.files.len(), 2);
+
+        // Seçilen kök AppData\Local\Temp altında olsa bile "sistem klasörlerini atla" onu atlamaz
+        let opts_sys = DupOptions { roots: opts.roots.clone(), min_size: 1, skip_system: true };
+        let groups_sys = find(&opts_sys, &DupProgress::default(), &AtomicBool::new(false));
+        assert_eq!(groups_sys.len(), 2, "kullanıcının seçtiği klasör atlanmamalı");
 
         // Her gruptan en az bir kopya kalmalı
         let all: Vec<String> = g_small.files.iter().map(|f| f.path.clone()).collect();

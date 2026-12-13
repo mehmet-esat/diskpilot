@@ -126,7 +126,7 @@ export function Duplicates() {
                 </Button>
               </div>
               <p className="mt-2 text-[12px] text-ink-3">
-                Windows, Program Files, ProgramData ve AppData klasörleri atlanır. Yalnızca bulutta duran dosyalar indirilmez, atlanır.
+                Windows, Program Files, ProgramData ve AppData klasörleri atlanır; bunların içinden bir klasörü kendiniz eklerseniz o klasör taranır. Yalnızca bulutta duran dosyalar indirilmez, atlanır.
               </p>
             </div>
             <div>

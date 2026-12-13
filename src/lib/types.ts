@@ -199,6 +199,8 @@ export interface RuleResult {
   count: number;
   skippedRecent: number;
   blocked: string | null;
+  /** Kategori seçilse bile bu kural seçili gelmez */
+  defaultOff: boolean;
 }
 
 export interface CategoryResult {

@@ -1,4 +1,4 @@
-# Logs
+﻿# Logs
 logs
 *.log
 npm-debug.log*
@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# İnceleme derlemeleri (açık pencerelerle çakışmasın diye ayrı)
+/.target-review/
+/docs/screenshots/
+/.target-test/
