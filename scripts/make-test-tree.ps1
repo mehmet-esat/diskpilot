@@ -1,4 +1,4 @@
-# DiskPilot uçtan uca test ağacı üretir.
+﻿# DiskPilot uçtan uca test ağacı üretir.
 # Her şey %TEMP%\DiskPilot-test-e2e altında oluşturulur; gerçek kullanıcı dosyalarına dokunulmaz.
 # Kullanım: powershell -ExecutionPolicy Bypass -File scripts\make-test-tree.ps1 [-Remove]
 param([switch]$Remove)
