@@ -347,7 +347,7 @@ export function Cleanup() {
 
       {/* Alt eylem çubuğu */}
       <div className="pointer-events-none absolute right-0 bottom-0 left-0 px-8 pb-5">
-        <div className="pointer-events-auto flex items-center gap-4 rounded-xl border border-line-strong bg-raised px-5 py-3 shadow-[var(--shadow-pop)]">
+        <div className="pointer-events-auto flex items-center gap-4 glass-float rim rounded-[22px] px-5 py-3">
           <div className="flex-1">
             <p className="text-[13px] text-ink-2">Seçilenler</p>
             <p className="num font-display text-[22px] leading-7 font-semibold">

@@ -65,11 +65,11 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
       style={{ left: pos.left, top: pos.top }}
-      className="fixed z-50 min-w-[220px] rounded-lg border border-line bg-raised p-1 text-[13px] shadow-[var(--shadow-pop)]"
+      className="glass-float rim fixed z-50 min-w-[230px] rounded-[16px] p-1.5 text-[13px]"
     >
       {items.map((it, i) =>
         it.kind === "separator" ? (
-          <div key={i} role="separator" className="mx-1 my-1 h-px bg-line" />
+          <div key={i} role="separator" className="mx-2 my-1 h-px bg-line" />
         ) : (
           <button
             key={i}

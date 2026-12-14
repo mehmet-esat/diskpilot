@@ -3,9 +3,13 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
-  DiskPilot tasarım belirteçleri.
-  Yüzeyler Windows 11 Mica'nın üstünde yarı saydamdır; Mica yoksa (Windows 10, tarayıcı) düz renge düşer.
-  Vurgu rengi "kobalt": gösterge ibresi ve birincil eylemler. Tehlike kırmızısı yalnızca silmede.
+  DiskPilot tasarım belirteçleri — "sıvı cam".
+  Pencerenin arkasında sabit, yumuşak bir renk alanı (aurora) var; uygulamanın yüzeyleri bunun
+  üstünde yarı saydam cam katmanlardır. Kenarlarda ışık kırılmasını taklit eden ince bir parlama
+  (.rim) bulunur. Bulanıklaştırma (backdrop-filter) yalnızca altında içerik kayan yüzen katmanlarda
+  kullanılır (pencere, menü, bildirim): düz renk alanını bulanıklaştırmak görünür bir şey katmaz,
+  yalnızca maliyet getirir.
+  Vurgu: elektrik kobalt; yalnızca birincil eylemler ve seçimde. Tehlike kırmızısı yalnızca silmede.
 */
 @theme {
   --font-sans: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
@@ -14,6 +18,7 @@
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-2: var(--accent-2);
   --color-on-accent: #ffffff;
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
@@ -35,81 +40,214 @@
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 26px;
 
   --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root {
   color-scheme: light;
-  --app-bg: #eef0f4;
-  --pane: #f9fafb;
-  --raised: #ffffff;
-  --sunken: #f1f3f6;
-  --hover: rgba(15, 23, 42, 0.045);
-  --press: rgba(15, 23, 42, 0.08);
-  --line: rgba(15, 23, 42, 0.09);
-  --line-strong: rgba(15, 23, 42, 0.16);
+  --app-bg: #e6ebf5;
+  /* Ana cam levha ve kartlar */
+  --pane: rgba(255, 255, 255, 0.3);
+  --raised: rgba(255, 255, 255, 0.58);
+  /* Yüzen cam (pencere, menü): altındaki içerik bulanıklaşır */
+  --float: rgba(250, 252, 255, 0.74);
+  --sunken: rgba(110, 125, 165, 0.1);
+  --hover: rgba(40, 70, 150, 0.065);
+  --press: rgba(40, 70, 150, 0.11);
+  --line: rgba(30, 45, 90, 0.085);
+  --line-strong: rgba(30, 45, 90, 0.15);
+  --bubble: rgba(255, 255, 255, 0.86);
 
-  --ink: #141820;
-  --ink-2: #4a5263;
-  --ink-3: #6f7889;
+  --ink: #10162a;
+  --ink-2: #47506a;
+  --ink-3: #6b7490;
 
-  --accent: #2a55e0;
-  --accent-strong: #1f44c2;
-  --accent-soft: rgba(42, 85, 224, 0.1);
-  --danger: #c8323a;
-  --danger-soft: rgba(200, 50, 58, 0.09);
-  --warn: #a35f00;
-  --warn-soft: rgba(214, 133, 0, 0.12);
-  --ok: #187a44;
-  --ok-soft: rgba(24, 122, 68, 0.1);
+  --accent: #2b62f6;
+  --accent-strong: #1c4fdc;
+  --accent-soft: rgba(43, 98, 246, 0.11);
+  --accent-2: #14aecf;
+  --danger: #d0303b;
+  --danger-soft: rgba(208, 48, 59, 0.1);
+  --warn: #9a5a00;
+  --warn-vivid: #f09a1a;
+  --danger-vivid: #e8414c;
+  --warn-soft: rgba(214, 133, 0, 0.14);
+  --ok: #15784a;
+  --ok-soft: rgba(21, 120, 74, 0.11);
 
-  --shadow-pop: 0 8px 28px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.08);
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
+  /* Kenar parlaması: sol üstten gelen ışık, sağ altta yansıma */
+  --rim: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(255, 255, 255, 0.35) 30%,
+    rgba(255, 255, 255, 0) 55%,
+    rgba(255, 255, 255, 0.55) 100%
+  );
+  --edge: 0 0 0 1px rgba(30, 45, 95, 0.07);
+  --shadow-card: var(--edge), 0 1px 2px rgba(30, 45, 95, 0.05), 0 8px 24px -12px rgba(30, 50, 120, 0.14);
+  --shadow-pane: var(--edge), 0 18px 50px -24px rgba(30, 50, 120, 0.28);
+  --shadow-pop: var(--edge), 0 2px 6px rgba(30, 45, 95, 0.08), 0 24px 60px -16px rgba(30, 50, 120, 0.34);
+  --shadow-bubble: 0 0 0 1px rgba(30, 45, 95, 0.06), 0 2px 8px -2px rgba(30, 50, 120, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+
+  --backdrop:
+    radial-gradient(55% 60% at 4% 0%, rgba(86, 128, 255, 0.55), transparent 72%),
+    radial-gradient(42% 50% at 100% 0%, rgba(160, 125, 255, 0.4), transparent 72%),
+    radial-gradient(50% 58% at 92% 100%, rgba(30, 200, 225, 0.34), transparent 72%),
+    radial-gradient(42% 48% at 18% 100%, rgba(255, 168, 128, 0.32), transparent 72%),
+    radial-gradient(30% 36% at 60% 40%, rgba(120, 200, 255, 0.22), transparent 75%);
 }
 
 .dark {
   color-scheme: dark;
-  --app-bg: #1b1d22;
-  --pane: #212329;
-  --raised: #2a2d34;
-  --sunken: #1a1c21;
-  --hover: rgba(255, 255, 255, 0.055);
-  --press: rgba(255, 255, 255, 0.09);
-  --line: rgba(255, 255, 255, 0.085);
-  --line-strong: rgba(255, 255, 255, 0.16);
+  --app-bg: #080b13;
+  --pane: rgba(22, 27, 40, 0.52);
+  --raised: rgba(255, 255, 255, 0.055);
+  --float: rgba(26, 31, 45, 0.72);
+  --sunken: rgba(0, 0, 0, 0.24);
+  --hover: rgba(255, 255, 255, 0.065);
+  --press: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.15);
+  --bubble: rgba(255, 255, 255, 0.12);
 
-  --ink: #eceef2;
-  --ink-2: #b3b9c5;
-  --ink-3: #8b93a2;
+  --ink: #eef1f8;
+  --ink-2: #b2b9cb;
+  --ink-3: #8a92a8;
 
-  --accent: #7b96ff;
-  --accent-strong: #98adff;
-  --accent-soft: rgba(123, 150, 255, 0.14);
-  --danger: #ff6b70;
-  --danger-soft: rgba(255, 107, 112, 0.12);
-  --warn: #f2b048;
-  --warn-soft: rgba(242, 176, 72, 0.13);
-  --ok: #4cc983;
-  --ok-soft: rgba(76, 201, 131, 0.12);
+  --accent: #7ea2ff;
+  --accent-strong: #9db8ff;
+  --accent-soft: rgba(126, 162, 255, 0.15);
+  --accent-2: #45d3ec;
+  --danger: #ff6d74;
+  --danger-soft: rgba(255, 109, 116, 0.13);
+  --warn: #f3b24c;
+  --warn-vivid: #f3b24c;
+  --danger-vivid: #ff6d74;
+  --warn-soft: rgba(243, 178, 76, 0.14);
+  --ok: #4fd08a;
+  --ok-soft: rgba(79, 208, 138, 0.13);
 
-  --shadow-pop: 0 12px 36px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --rim: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.3) 0%,
+    rgba(255, 255, 255, 0.08) 30%,
+    rgba(255, 255, 255, 0) 55%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  --edge: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 28px -14px rgba(0, 0, 0, 0.5);
+  --shadow-pane: var(--edge), 0 24px 60px -24px rgba(0, 0, 0, 0.6);
+  --shadow-pop: var(--edge), 0 28px 70px -16px rgba(0, 0, 0, 0.7);
+  --shadow-bubble: 0 2px 10px -2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+
+  --backdrop:
+    radial-gradient(55% 60% at 4% 0%, rgba(50, 92, 255, 0.5), transparent 72%),
+    radial-gradient(45% 52% at 100% 0%, rgba(124, 82, 255, 0.36), transparent 72%),
+    radial-gradient(52% 58% at 94% 100%, rgba(10, 170, 200, 0.28), transparent 72%),
+    radial-gradient(40% 46% at 14% 100%, rgba(214, 70, 160, 0.18), transparent 72%);
 }
 
-/* Mica: pencere arka planını Windows çizer, bizim yüzeylerimiz yarı saydam olur. */
-html.mica {
-  --app-bg: transparent;
-  --pane: rgba(255, 255, 255, 0.62);
-  --sunken: rgba(243, 245, 248, 0.6);
+/* ---------------------------------------------------------------- cam yüzeyler */
+
+/* Kenar parlaması: 1 piksellik degrade çerçeve (maske ile yalnızca kenar boyanır) */
+.rim {
+  position: relative;
 }
-html.mica.dark {
-  --pane: rgba(36, 38, 44, 0.62);
-  --sunken: rgba(22, 24, 28, 0.5);
+.rim::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--rim);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.glass-pane {
+  background: var(--pane);
+  box-shadow: var(--shadow-pane);
+}
+.glass-card {
+  background: var(--raised);
+  box-shadow: var(--shadow-card);
+}
+.glass-float {
+  background: var(--float);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  backdrop-filter: blur(28px) saturate(185%);
+  box-shadow: var(--shadow-pop);
+}
+/* Seçili öğeyi taşıyan kayan cam kabarcık (kenar çubuğu, sekmeler) */
+.glass-bubble {
+  background: var(--bubble);
+  box-shadow: var(--shadow-bubble);
+}
+
+/* Birincil düğme: parlak kobalt hap; üstte ışık, altta renkli gölge */
+.btn-primary {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 88%, var(--accent-2)), var(--accent));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 6px 18px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.dark .btn-primary {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(135deg, #4c7dff, #3462f0);
+}
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.btn-danger {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(135deg, #ea4652, #cc2a36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 6px 18px -8px rgba(208, 48, 59, 0.7);
+}
+.btn-primary:disabled,
+.btn-danger:disabled {
+  background: var(--line-strong);
+  box-shadow: none;
+  filter: none;
+}
+.btn-glass {
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1px 2px rgba(30, 45, 95, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.dark .btn-glass {
+  box-shadow:
+    0 0 0 1px var(--line),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+.btn-glass:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--raised), #fff 30%);
+}
+.dark .btn-glass:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Doluluk ve ilerleme çubukları: kobalttan camgöbeğine */
+.fill-accent {
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, var(--accent-2)));
 }
 
 html,
@@ -120,7 +258,9 @@ body,
 
 body {
   margin: 0;
-  background: var(--app-bg);
+  background-color: var(--app-bg);
+  background-image: var(--backdrop);
+  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 14px;

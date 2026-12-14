@@ -25,15 +25,16 @@ export function TitleBar() {
   const btn =
     "inline-flex h-full w-[46px] items-center justify-center text-ink-2 transition-colors hover:bg-hover hover:text-ink active:bg-press";
 
+
   return (
     <header data-tauri-drag-region className="flex h-10 shrink-0 items-center select-none" onDoubleClick={() => w().toggleMaximize()}>
-      <div data-tauri-drag-region className="flex items-center gap-2.5 pl-4">
+      <div data-tauri-drag-region className="flex items-center gap-2.5 pl-[18px]">
         <Logo size={18} />
-        <span data-tauri-drag-region className="text-[13px] font-medium text-ink-2">
+        <span data-tauri-drag-region className="text-[13px] font-semibold tracking-[0.01em] text-ink">
           DiskPilot
         </span>
         {isAdmin && (
-          <span data-tauri-drag-region className="rounded bg-warn-soft px-1.5 text-[11px] font-medium text-warn">
+          <span data-tauri-drag-region className="rounded-full bg-warn-soft px-2 text-[11px] font-medium text-warn">
             Yönetici
           </span>
         )}

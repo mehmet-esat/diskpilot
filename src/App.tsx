@@ -77,9 +77,9 @@ export default function App() {
   return (
     <div className="flex h-full flex-col text-ink">
       <TitleBar />
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2">
         <Sidebar />
-        <main className="relative min-w-0 flex-1 overflow-hidden rounded-tl-xl border-t border-l border-line bg-pane">
+        <main className="glass-pane rim relative min-w-0 flex-1 overflow-hidden rounded-2xl">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={page}

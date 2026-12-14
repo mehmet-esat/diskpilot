@@ -33,9 +33,6 @@ for (const theme of themes) {
 
   await page.evaluate((t) => localStorage.setItem("diskpilot.settings.v1", JSON.stringify({ theme: t, deleteMode: "permanent" })), theme);
   await page.reload();
-  // CDP görüntüsü Windows'un çizdiği Mica'yı yakalayamaz, saydam alanlar beyaz çıkar.
-  // Görüntüler yanıltmasın diye Mica yerine temanın düz arka planı kullanılır.
-  await page.addStyleTag({ content: "html.mica{--app-bg:#eef0f4}html.mica.dark{--app-bg:#1b1d22}" });
   await page.getByRole("heading", { name: "Sürücüler" }).waitFor();
   await page.getByRole("button", { name: /^(Tara|Taramayı görüntüle)$/ }).first().waitFor();
   await shot("01-surucular");

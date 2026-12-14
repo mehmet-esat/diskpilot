@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { motion } from "motion/react";
 import { splitBytes } from "../lib/format";
 
@@ -8,6 +8,7 @@ import { splitBytes } from "../lib/format";
  */
 export function DriveGauge({ total, free, size = 168 }: { total: number; free: number; size?: number }) {
   const [mounted, setMounted] = useState(false);
+  const gid = "dpg" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   useEffect(() => {
     const id = requestAnimationFrame(() => setMounted(true));
     return () => cancelAnimationFrame(id);
@@ -15,7 +16,7 @@ export function DriveGauge({ total, free, size = 168 }: { total: number; free: n
   const used = Math.max(0, total - free);
   const ratio = total > 0 ? used / total : 0;
   const freeRatio = total > 0 ? free / total : 1;
-  const tone = freeRatio < 0.1 ? "var(--danger)" : freeRatio < 0.2 ? "var(--warn)" : "var(--accent)";
+  const tone = freeRatio < 0.1 ? "var(--danger-vivid)" : freeRatio < 0.2 ? "var(--warn-vivid)" : "var(--accent)";
 
   const cx = 50;
   const cy = 52;
@@ -40,14 +41,22 @@ export function DriveGauge({ total, free, size = 168 }: { total: number; free: n
 
   return (
     <svg width={size} height={size * 0.86} viewBox="0 0 100 86" role="img" aria-label={`Doluluk yüzde ${Math.round(ratio * 100)}`}>
+      <defs>
+        {/* Doluluk yayı kobalttan camgöbeğine akar (uyarı durumlarında düz renk) */}
+        <linearGradient id={gid} x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0" stopColor="var(--accent)" />
+          <stop offset="1" stopColor="var(--accent-2)" />
+        </linearGradient>
+      </defs>
       {/* kadran izi */}
-      <path d={arc(start, start + sweep)} fill="none" stroke="var(--line-strong)" strokeWidth="7" strokeLinecap="round" />
+      <path d={arc(start, start + sweep)} fill="none" stroke="var(--sunken)" strokeWidth="7" strokeLinecap="round" />
+      <path d={arc(start, start + sweep)} fill="none" stroke="var(--line)" strokeWidth="7.6" strokeLinecap="round" opacity="0.6" />
       {/* dolu kısım */}
       {ratio > 0.002 && (
         <motion.path
           d={arc(start, Math.max(start + 0.5, end))}
           fill="none"
-          stroke={tone}
+          stroke={tone === "var(--accent)" ? `url(#${gid})` : tone}
           strokeWidth="7"
           strokeLinecap="round"
           initial={{ pathLength: 0 }}

@@ -5,7 +5,6 @@ import { mkdirSync } from "node:fs";
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
 const page = browser.contexts()[0].pages().find((p) => p.url().includes("localhost:1420"));
 mkdirSync("docs/screenshots/small", { recursive: true });
-await page.addStyleTag({ content: "html.mica{--app-bg:#eef0f4}html.mica.dark{--app-bg:#1b1d22}" });
 await page.setViewportSize({ width: 1000, height: 660 });
 const nav = (n) => page.getByRole("button", { name: n, exact: true }).first().click();
 const shot = async (file) => {

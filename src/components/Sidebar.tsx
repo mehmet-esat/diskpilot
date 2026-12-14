@@ -38,21 +38,22 @@ export function Sidebar() {
         onClick={() => setPage(it.page)}
         aria-current={on ? "page" : undefined}
         className={cx(
-          "relative flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-sm transition-colors",
-          on ? "bg-hover font-semibold text-ink" : "text-ink-2 hover:bg-hover hover:text-ink",
+          "relative flex h-10 w-full items-center gap-3 rounded-full px-3.5 text-left text-sm transition-colors",
+          on ? "font-semibold text-ink" : "text-ink-2 hover:bg-hover hover:text-ink",
         )}
       >
+        {/* Seçili sayfayı taşıyan cam kabarcık: sayfalar arasında yaylanarak akar */}
         {on && (
           <motion.span
-            layoutId="dp-nav-pill"
-            className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-accent"
-            transition={{ type: "spring", stiffness: 520, damping: 38 }}
+            layoutId="dp-nav-bubble"
+            className="glass-bubble absolute inset-0 rounded-full"
+            transition={{ type: "spring", stiffness: 420, damping: 32, mass: 0.9 }}
           />
         )}
-        <span className={cx("text-[20px] leading-none", on && "text-accent")}>{on ? it.active : it.icon}</span>
-        <span className="flex-1 truncate">{it.label}</span>
+        <span className={cx("relative text-[20px] leading-none", on && "text-accent")}>{on ? it.active : it.icon}</span>
+        <span className="relative flex-1 truncate">{it.label}</span>
         {it.page === "explorer" && (scanPhase === "running" || scanPhase === "paused") && (
-          <span className="text-accent" title={scanPhase === "paused" ? "Tarama duraklatıldı" : "Tarama sürüyor"}>
+          <span className="relative text-accent" title={scanPhase === "paused" ? "Tarama duraklatıldı" : "Tarama sürüyor"}>
             {scanPhase === "paused" ? <span className="block h-2 w-2 rounded-full bg-warn" /> : <Spinner size={14} />}
           </span>
         )}
@@ -61,7 +62,7 @@ export function Sidebar() {
   };
 
   return (
-    <nav aria-label="Ana gezinme" className="flex w-[232px] shrink-0 flex-col gap-0.5 px-2 pt-1 pb-3">
+    <nav aria-label="Ana gezinme" className="glass-pane rim flex w-[228px] shrink-0 flex-col gap-1 rounded-2xl p-2.5">
       {items.map(link)}
       <div className="flex-1" />
       {link({ page: "settings", label: "Ayarlar", icon: <Settings24Regular />, active: <Settings24Filled /> })}

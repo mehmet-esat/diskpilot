@@ -8,7 +8,6 @@ const testRoot = join(process.env.TEMP, "DiskPilot-test-e2e");
 const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
 const page = browser.contexts()[0].pages().find((p) => p.url().includes("localhost:1420"));
 await page.reload();
-await page.addStyleTag({ content: "html.mica{--app-bg:#eef0f4}html.mica.dark{--app-bg:#1b1d22}" });
 await page.getByRole("heading", { name: "Sürücüler" }).waitFor();
 mkdirSync("docs/screenshots/e2e", { recursive: true });
 const check = (label, ok) => {
@@ -38,7 +37,13 @@ check("Esc ile kapandı", (await menu.count()) === 0);
 // "Bu klasörün içine gir" klasöre odaklanır
 await row.click({ button: "right" });
 await menu.getByRole("menuitem", { name: "Bu klasörün içine gir" }).click();
-check("klasörün içine girildi", await page.locator("[role=row]", { hasText: "Oyun A" }).first().isVisible());
+const entered = await page
+  .locator("[role=row]", { hasText: "Oyun A" })
+  .first()
+  .waitFor({ timeout: 5000 })
+  .then(() => true, () => false);
+if (!entered) await page.screenshot({ path: "docs/screenshots/e2e/klasore-gir-hata.png" });
+check("klasörün içine girildi", entered);
 await page.getByRole("navigation", { name: "Konum" }).getByRole("button").first().click();
 
 // Dosya satırında "Aç" görünür

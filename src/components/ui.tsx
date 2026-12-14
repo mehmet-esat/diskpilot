@@ -1,4 +1,5 @@
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useId, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { motion } from "motion/react";
 import { Checkmark12Filled, Subtract12Filled } from "@fluentui/react-icons";
 
 export function cx(...parts: (string | false | null | undefined)[]) {
@@ -18,19 +19,17 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants: Record<Variant, string> = {
-  primary:
-    "bg-accent text-on-accent hover:bg-accent-strong active:brightness-95 disabled:bg-line-strong disabled:text-ink-3 shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)]",
-  secondary:
-    "bg-raised text-ink border border-line-strong hover:bg-[color-mix(in_srgb,var(--raised),var(--ink)_4%)] active:bg-[color-mix(in_srgb,var(--raised),var(--ink)_7%)] disabled:text-ink-3",
+  primary: "btn-primary text-on-accent active:scale-[0.98] disabled:text-ink-3",
+  secondary: "btn-glass text-ink active:scale-[0.98] disabled:text-ink-3",
   subtle: "text-ink hover:bg-hover active:bg-press disabled:text-ink-3",
-  danger: "bg-danger text-white hover:brightness-110 active:brightness-95 disabled:bg-line-strong disabled:text-ink-3",
+  danger: "btn-danger text-white hover:brightness-110 active:scale-[0.98] disabled:text-ink-3",
   "danger-subtle": "text-danger hover:bg-danger-soft active:bg-danger-soft disabled:text-ink-3",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-7 px-2.5 text-[13px] gap-1.5 rounded-md",
-  md: "h-8 px-3 text-sm gap-2 rounded-md",
-  lg: "h-10 px-4 text-[15px] gap-2 rounded-lg font-semibold",
+  sm: "h-7 px-3 text-[13px] gap-1.5 rounded-full",
+  md: "h-8 px-3.5 text-sm gap-2 rounded-full",
+  lg: "h-10 px-5 text-[15px] gap-2 rounded-full font-semibold",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -41,7 +40,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       className={cx(
-        "inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap transition-colors duration-100 select-none disabled:cursor-not-allowed",
+        "inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap transition-[background,box-shadow,filter,transform,color] duration-150 select-none disabled:cursor-not-allowed",
         variants[variant],
         sizes[size],
         className,
@@ -67,7 +66,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cx(
-        "inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-hover hover:text-ink active:bg-press disabled:opacity-40",
+        "inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-hover hover:text-ink active:bg-press disabled:opacity-40",
         className,
       )}
       {...rest}
@@ -115,8 +114,10 @@ export function Checkbox({
         <span
           aria-hidden
           className={cx(
-            "flex h-[18px] w-[18px] items-center justify-center rounded-[4px] border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent",
-            on ? "border-accent bg-accent text-white" : "border-ink-3 bg-transparent",
+            "flex h-[18px] w-[18px] items-center justify-center rounded-[6px] border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent",
+            on
+              ? "btn-primary border-transparent text-white"
+              : "border-ink-3/70 bg-[color-mix(in_srgb,var(--raised),transparent_20%)] shadow-[inset_0_1px_2px_rgba(20,30,60,0.08)]",
           )}
         >
           {indeterminate ? <Subtract12Filled /> : checked ? <Checkmark12Filled /> : null}
@@ -131,7 +132,7 @@ export function Checkbox({
 
 type Tone = "neutral" | "accent" | "danger" | "warn" | "ok";
 const tones: Record<Tone, string> = {
-  neutral: "bg-hover text-ink-2",
+  neutral: "bg-sunken text-ink-2",
   accent: "bg-accent-soft text-accent",
   danger: "bg-danger-soft text-danger",
   warn: "bg-warn-soft text-warn",
@@ -153,14 +154,14 @@ export function Badge({ tone = "neutral", children, icon, title }: { tone?: Tone
 // ------------------------------------------------------------ Progress & Spinner
 
 export function ProgressBar({ value, indeterminate, tone = "accent", className }: { value?: number; indeterminate?: boolean; tone?: "accent" | "danger"; className?: string }) {
-  const color = tone === "danger" ? "bg-danger" : "bg-accent";
+  const color = tone === "danger" ? "bg-danger" : "fill-accent";
   return (
     <div
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={indeterminate ? undefined : Math.round(value ?? 0)}
-      className={cx("relative h-1 w-full overflow-hidden rounded-full bg-line", className)}
+      className={cx("relative h-1.5 w-full overflow-hidden rounded-full bg-sunken", className)}
     >
       {indeterminate ? (
         <div className={cx("dp-indeterminate absolute inset-y-0 w-2/5 rounded-full", color)} />
@@ -193,8 +194,9 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   label: string;
 }) {
+  const id = useId();
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-sunken p-0.5 ring-1 ring-line">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-full bg-sunken p-[3px] shadow-[inset_0_1px_2px_rgba(20,30,60,0.08)]">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -204,12 +206,22 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cx(
-              "inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium whitespace-nowrap transition-colors",
-              active ? "bg-raised text-ink shadow-[var(--shadow-card)] ring-1 ring-line" : "text-ink-2 hover:text-ink",
+              "relative inline-flex h-7 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors",
+              active ? "text-ink" : "text-ink-2 hover:text-ink",
             )}
           >
-            {o.icon}
-            {o.label}
+            {/* Seçimi taşıyan cam kabarcık sekmeler arasında akar */}
+            {active && (
+              <motion.span
+                layoutId={`seg-${id}`}
+                className="glass-bubble absolute inset-0 rounded-full"
+                transition={{ type: "spring", stiffness: 480, damping: 34, mass: 0.8 }}
+              />
+            )}
+            <span className="relative inline-flex items-center gap-1.5">
+              {o.icon}
+              {o.label}
+            </span>
           </button>
         );
       })}
@@ -220,7 +232,7 @@ export function Segmented<T extends string>({
 // ------------------------------------------------------------ Panel & EmptyState
 
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx("rounded-xl border border-line bg-raised shadow-[var(--shadow-card)]", className)}>{children}</section>;
+  return <section className={cx("glass-card rim rounded-xl", className)}>{children}</section>;
 }
 
 export function EmptyState({
@@ -236,7 +248,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-accent-soft text-[24px] text-accent">{icon}</div>
+      <div className="glass-card rim mb-5 flex h-14 w-14 items-center justify-center rounded-[18px] text-[26px] text-accent">{icon}</div>
       <h3 className="font-display text-base font-semibold">{title}</h3>
       {body && <p className="mt-1.5 max-w-[46ch] text-sm text-ink-2">{body}</p>}
       {action && <div className="mt-5">{action}</div>}
@@ -247,12 +259,12 @@ export function EmptyState({
 /** Boyut çubuğu: satırlardaki yüzde göstergesi */
 export function SizeBar({ pct, className }: { pct: number; className?: string }) {
   return (
-    <div className={cx("h-1.5 w-full overflow-hidden rounded-full bg-line", className)} aria-hidden>
-      <div className="h-full rounded-full bg-accent/80" style={{ width: `${Math.max(pct > 0 ? 1.5 : 0, Math.min(100, pct))}%` }} />
+    <div className={cx("h-1.5 w-full overflow-hidden rounded-full bg-sunken", className)} aria-hidden>
+      <div className="fill-accent h-full rounded-full opacity-90" style={{ width: `${Math.max(pct > 0 ? 1.5 : 0, Math.min(100, pct))}%` }} />
     </div>
   );
 }
 
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="rounded border border-line-strong bg-sunken px-1.5 py-px font-sans text-[11px] text-ink-2">{children}</kbd>;
+  return <kbd className="rounded-md border border-line-strong bg-sunken px-1.5 py-px font-sans text-[11px] text-ink-2">{children}</kbd>;
 }

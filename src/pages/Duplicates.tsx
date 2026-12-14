@@ -209,7 +209,7 @@ export function Duplicates() {
 
       {groups && groups.length > 0 && (
         <div className="pointer-events-none absolute right-0 bottom-0 left-0 px-8 pb-5">
-          <div className="pointer-events-auto flex items-center gap-4 rounded-xl border border-line-strong bg-raised px-5 py-3 shadow-[var(--shadow-pop)]">
+          <div className="pointer-events-auto flex items-center gap-4 glass-float rim rounded-[22px] px-5 py-3">
             <p className="num flex-1 text-sm">
               <span className="font-semibold">{formatCount(sel.size)} kopya seçili</span>
               <span className="text-ink-2"> · {formatBytes(selSize)}</span>

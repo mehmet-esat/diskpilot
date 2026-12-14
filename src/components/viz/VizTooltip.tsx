@@ -18,7 +18,7 @@ export function VizTooltip({ info, bounds }: { info: HoverInfo | null; bounds: {
   const top = info.y + 16 > bounds.h - 70 ? info.y - 70 : info.y + 16;
   return (
     <div
-      className="pointer-events-none absolute z-10 rounded-lg border border-line-strong bg-raised px-3 py-2 text-[13px] shadow-[var(--shadow-pop)]"
+      className="glass-float rim pointer-events-none absolute z-10 rounded-[14px] px-3 py-2 text-[13px]"
       style={{ left: Math.max(4, left), top: Math.max(4, top), width: W }}
     >
       <p className="flex items-center gap-2 font-semibold">

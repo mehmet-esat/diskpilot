@@ -137,7 +137,7 @@ export function Home() {
         <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(360px,1fr))] gap-4">
           <button
             onClick={() => setPage("cleanup")}
-            className="group flex items-center gap-4 rounded-xl border border-line bg-raised p-4 text-left shadow-[var(--shadow-card)] transition-colors hover:bg-[color-mix(in_srgb,var(--raised),var(--ink)_3%)]"
+            className="group flex items-center gap-4 glass-card rim rounded-xl p-4 text-left transition-[transform,background] duration-200 hover:-translate-y-px hover:bg-[color-mix(in_srgb,var(--raised),var(--bubble)_60%)]"
           >
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-soft text-[22px] text-accent">
               <Broom24Regular />
@@ -147,7 +147,7 @@ export function Home() {
               <span className="block text-[13px] text-ink-2">Önbellek, geçici dosya ve günlükleri önizleyip temizleyin.</span>
             </span>
           </button>
-          <div className="flex items-center gap-4 rounded-xl border border-line bg-raised p-4 shadow-[var(--shadow-card)]">
+          <div className="flex items-center gap-4 glass-card rim rounded-xl p-4">
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-hover text-[22px] text-ink-2">
               <Recycle20Regular />
             </span>

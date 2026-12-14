@@ -31,7 +31,7 @@ export function Toasts() {
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             role={t.kind === "error" ? "alert" : "status"}
             className={cx(
-              "pointer-events-auto flex items-start gap-3 rounded-lg border border-line-strong bg-raised px-4 py-3 shadow-[var(--shadow-pop)]",
+              "glass-float rim pointer-events-auto flex items-start gap-3 rounded-[18px] px-4 py-3.5",
             )}
           >
             <span className="mt-0.5 text-[20px]">{icon[t.kind]}</span>
@@ -42,7 +42,7 @@ export function Toasts() {
             <button
               aria-label="Bildirimi kapat"
               onClick={() => dismiss(t.id)}
-              className="-mr-1 rounded p-1 text-ink-3 hover:bg-hover hover:text-ink"
+              className="-mr-1 rounded-full p-1 text-ink-3 hover:bg-hover hover:text-ink"
             >
               <Dismiss16Regular />
             </button>

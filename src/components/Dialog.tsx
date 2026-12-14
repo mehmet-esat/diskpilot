@@ -77,7 +77,7 @@ export function Dialog({
           transition={{ duration: 0.14 }}
           onKeyDown={onKeyDown}
         >
-          <div className="absolute inset-0 bg-black/30 dark:bg-black/50" onClick={closeOnEscape ? onClose : undefined} />
+          <div className="absolute inset-0 bg-[rgba(20,30,60,0.18)] backdrop-blur-[3px] dark:bg-black/45" onClick={closeOnEscape ? onClose : undefined} />
           <motion.div
             ref={boxRef}
             role="dialog"
@@ -85,8 +85,8 @@ export function Dialog({
             aria-labelledby={labelledBy}
             tabIndex={-1}
             className={cx(
-              "relative flex max-h-full flex-col overflow-hidden rounded-xl border bg-raised shadow-[var(--shadow-pop)] outline-none",
-              tone === "danger" ? "border-danger/40" : "border-line-strong",
+              "glass-float rim relative flex max-h-full flex-col overflow-hidden rounded-2xl outline-none",
+              tone === "danger" && "ring-1 ring-danger/35",
             )}
             style={{ width }}
             initial={{ opacity: 0, scale: 0.97, y: 6 }}
@@ -94,13 +94,13 @@ export function Dialog({
             exit={{ opacity: 0, scale: 0.98, y: 4 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
           >
-            <div className="px-6 pt-5 pb-2">
-              <h2 id={labelledBy} className="font-display text-[19px] leading-7 font-semibold">
+            <div className="px-6 pt-6 pb-2">
+              <h2 id={labelledBy} className="font-display text-[20px] leading-7 font-semibold tracking-[-0.01em]">
                 {title}
               </h2>
             </div>
             <div className="min-h-0 flex-1 overflow-auto px-6 pb-5">{children}</div>
-            {footer && <div className="flex items-center justify-end gap-2 border-t border-line bg-sunken px-6 py-3.5">{footer}</div>}
+            {footer && <div className="flex items-center justify-end gap-2 border-t border-line px-6 py-4">{footer}</div>}
           </motion.div>
         </motion.div>
       )}
