@@ -1,10 +1,10 @@
 # DiskPilot — İlerleme
 
-Son güncelleme: 13.12.2026 12:10 · Şu anki aşama: son kontroller (§9)
+Son güncelleme: 17.12.2026 18:40 · Şu anki aşama: §9 tamamlandı (Windows Sandbox testi kullanıcı kararıyla ertelendi)
 
 ## Tamamlanan (testle doğrulandı)
 
-Rust çekirdeği — `cargo test`: **33 test geçti, 0 başarısız** (19 birim + 14 entegrasyon). Tüm silme testleri `%TEMP%\DiskPilot-test-*` altında üretilen yapay dosyalarda çalıştı.
+Rust çekirdeği — `cargo test --release`: **38 test geçti, 0 başarısız** (24 birim + 14 entegrasyon; 4 ölçüm/tanı testi `--ignored` ile ayrıca çalıştırılır). Tüm silme testleri `%TEMP%\DiskPilot-test-*` altında üretilen yapay dosyalarda çalıştı.
 
 - **Tarayıcı (scan.rs, platform.rs):** `GetFileInformationByHandleEx(FileIdBothDirectoryInfo)` ile listeleme, hiyerarşik toplamlar (her ebeveyn = kendi dosyaları + çocuklar), kökün çocukları yalnızca üst düzey klasörler.
 - **Junction / sembolik bağlantı:** izlenmez, sayılmaz, `LINK` olarak işaretlenir; ata klasöre dönen junction, birbirini gösteren junction çifti ve kök junction testleri geçti (sonsuz tarama yok).
@@ -16,22 +16,37 @@ Rust çekirdeği — `cargo test`: **33 test geçti, 0 başarısız** (19 birim 
 - **Silme akışı (fsops.rs):** iki onay olmadan silmiyor, jeton tek kullanımlık ve 120 sn geçerli, iki adımın birinde vazgeçince hiçbir şey silinmiyor, klasör içindeki junction silinirken hedefi korunuyor, salt okunur dosya siliniyor, kilitli dosya "kullanımda" hatasıyla raporlanıyor, her öğe JSONL geçmişine yazılıyor.
 - **Temizlik kural motoru:** 20+ kural, her kuralda gerekçe ve dayanak; kişisel klasör hedeflenmiyor; tarayıcı şifre/çerez/geçmiş/yer imi dosyaları hariç; yönetici gerektiren kural engelleniyor. Silinince oyunlarda takılmaya yol açabilen **GPU gölgelendirici önbelleği artık varsayılan olarak seçili gelmiyor** (bu bilgisayarda 38 GB'tı; "Seçili gelmez" rozetiyle gösteriliyor).
 - **Yinelenen dosyalar:** boyut → ilk+son 64 KB → tam xxh3-128; hard link yinelenen sayılmıyor; bir grubun tüm kopyaları seçilemiyor; silmeden önce yeniden doğrulama. Kullanıcının bilerek eklediği klasör bir sistem klasörünün (ör. AppData) içindeyse artık atlanmıyor (test eklendi).
-- **Kaldırılmış uygulama artıkları:** kurulu uygulamayla eşleşen, beyaz listedeki, kullanımdaki ya da son 90 günde değişen klasör aday olmuyor.
+- **Kaldırılmış uygulama artıkları (17.12 yenilendi):** eski kural (son 90 günde değişen hiçbir klasör aday olmaz) bu bilgisayarda hiçbir şey göstermiyordu: 58 eşleşmeyen klasörün hepsi 90 günden gençti. Ayrıca "client", "native", "launcher" gibi genel kelimeler artıkları kurulu uygulamalara bağlıyordu. Yeni kanıt temelli kurallar:
+  - Kurulu uygulama envanterine eklenenler: Başlat menüsü, görev çubuğu ve masaüstü kısayolları; Windows'un "çalıştırılan programlar" kayıtları (MuiCache, Compatibility Assistant), salt okunur okunur. Bu kayıtlarda dosyası hâlâ duran program kurulu sayılır. Dosyası artık olmayan program "kaldırılmış" kanıtıdır, ama aynı adlı program taranan başka bir klasörde duruyorsa bu kanıt geçersiz sayılır.
+  - Genel kelimeler eşleşmede kullanılmıyor; geliştirme aracı önbellekleri (electron, tauri, playwright, gradle…), Windows bileşenleri ve "Backup", "Cache" gibi genel adlar hiç listelenmiyor.
+  - Son 2 günde değişen ya da kullanımdaki klasör listelenmez. 200 binden çok öğeli klasör güvenle değerlendirilemediği için atlanır.
+  - **Güçlü kanıt (seçili gelir):** program dosyasının silindiği Windows kayıtlarından görülüyor, ya da Program Files'ta kaldırıcı kaydı olmayan ve 30 günden uzun süredir dokunulmamış klasör. **Yaş tek başına güçlü kanıt değildir.**
+  - **Orta kanıt (seçili gelmez, "Seçili gelmez" rozeti):** oyun kaydı olabilecek içerik, AppData'da program dosyası (taşınabilir program olabilir), ProgramData, son 30 günde değişmiş ya da kaldırıldığı doğrulanamamış klasör.
+  - Bu bilgisayarda (salt okunur tanı): 1930 envanter adı, 183 silinmiş program kaydı; 37 aday, 6'sı güçlü kanıtlı (ör. kaldırılmış MiniTool klasörleri, dlss5-swapper, Tailscale). Oyun kayıtları (VALORANT, PAYDAY3, Godot) orta kanıtta, seçili değil.
+  - Testler: `leftovers::tests` 11/11 (kurulu uygulama asla aday olmaz, genel kelimeler artığı gizlemez, yaş tek başına güçlü kanıt değil, silinmiş program kanıtı, başka yerde duran program, oyun kaydı/taşınabilir program/ProgramData asla seçili gelmez, kullanımdaki klasör, kayıt adlarından yol ayrıştırma). Ekran açık/koyu temada incelendi (`docs/screenshots/e2e/kalintilar-*.png`).
 - **Arayüz — görsel inceleme (§4.1):** gerçek uygulamada (WebView2 + CDP) tüm ekranlar açık ve koyu temada 1280×800'de, ana ekranlar 1000×660 (en küçük pencere) boyutunda görüntülendi ve incelendi; 34 + 4 ekran görüntüsü `docs/screenshots/` altında (git dışı). Gerçek pencere ayrıca ekrandan yakalanıp Mica'nın açık/koyu temada doğru çizildiği doğrulandı. Konsol hatası yok.
 - **Uçtan uca kalıcı silme (scripts/e2e-delete.mjs):** gerçek uygulamada test ağacındaki `Silinecek` klasörü seçildi → 1. onay özeti → "geri alınamaz" onayı → silme. **7/7 kontrol geçti:** özet hedef yolu gösteriyor, onay kutusu işaretlenmeden düğme kapalı, klasör diskten kalktı, kardeş klasörlere dokunulmadı, ağaç güncellendi, silme geçmişine yazıldı.
 - **Kurulum dosyası:** `npm run tauri build` → `src-tauri/target/release/bundle/nsis/DiskPilot_1.0.0_x64-setup.exe` (3,55 MB). Bu bilgisayarda duman testi geçti: sessiz kurulum (çıkış 0, kullanıcı başına, yönetici izni gerekmez) → uygulama 250 ms'de görünür, önde ve normal boyutta açıldı (35 MB bellek) → üstüne yeniden kurulum → sessiz kaldırma (klasör, kaldırma kaydı, Başlat menüsü kısayolu temizlendi).
 - **Uygulama simgesi:** DiskPilot logosundan üretildi (`src-tauri/app-icon.svg` → `npx tauri icon`).
+- **Gerçek kurulum (17.12):** Claude uygulamasının kabuğu %LOCALAPPDATA% yazımlarını sanallaştırdığı için önceki kurulumlar Başlat menüsünde boş simgeyle çıkıyordu. Kurulum Terminal panelinden yapıldı: gerçek `%LOCALAPPDATA%\DiskPilot\diskpilot.exe`, Başlat menüsü kısayolu ve kaldırma kaydı doğrulandı.
+- **Silme hızı (14.12):** 1. onay penceresi hemen açılıyor (öznitelik ve boyut tek çağrıda, korumalı yol denetimi önbellekli, hazırlık paralel); silme paralel, günlük tek açılışta tamponlu. `perf_delete` (release): 20 000 dosya hazırlık 299–323 ms, silme 1,1–1,3 sn (önceden dosya başına ~57 ms); 30 000 dosyalık tek klasör hazırlık 23 ms, silme 1,17 sn.
+- **Depolama gezgini sağ tık menüsü:** Dosya Gezgini'nde aç, Dosya Gezgini'nde göster, bu klasörün içine gir, yolu kopyala, sil (iki onaylı akış). Uçtan uca 11/11 kontrol; **aç ve göster düğmeleri gerçek uygulamada doğrulandı**: test, açılan Dosya Gezgini penceresinin doğru klasörü gösterdiğini Shell.Application üzerinden denetleyip yalnızca kendi açtığı pencereyi kapatıyor.
+- **Sıvı cam arayüz (14.12):** saydam bulanık paneller, ışık halkası kenarlar, kayan cam seçim baloncuğu (kenar çubuğu, bölümlü düğmeler), hap biçimli düğmeler, renkli gradyan çubuklar. 34 ekran açık ve koyu temada yeniden incelendi, konsol hatası yok.
+- **Performans (17.12, release, salt okunur):**
+  - C:\ tamamı: 1 658 487 dosya, 249 105 klasör, 824 GB → **19,1 sn** (86 653 dosya/sn; 500 bin dosya ≈ 5,8 sn, hedef < 15 sn ✔). Tüm işlemin en yüksek belleği **167 MB**, hedefteki 500 binin 3,3 katı dosya için.
+  - C:\Users: 990 734 dosya → 2,6 sn, en yüksek bellek 99 MB (500 bin dosya için hedef < 150 MB ✔).
+  - C:\Windows: 217 189 dosya → 2,1 sn, 50 MB.
+- **README:** kurulum, kullanım, güvenlik ilkeleri, bilinen sınırlamalar, geliştirme komutları.
+- **`npm run e2e`:** test ağacını kurar; uygulama açık değilse geliştirme sürümünü kendisi başlatır; sağ tık menüsü ve iki onaylı silme testlerini çalıştırır (`--shots` ile ekran görüntüleri); yalnızca kendi başlattığı süreci kapatır. Son çalıştırma: 18/18 kontrol geçti.
+- **Taşınabilir sürüm:** `npm run portable` → `DiskPilot_1.0.0_x64_portable.zip` (2,2 MB: DiskPilot.exe + BENIOKU.txt). %TEMP% altında açıldı, pencere 4 sn içinde göründü (34 MB), kapatıldı.
 
-## Devam eden (§9 için kalanlar)
+## Devam eden
 
-- **Performans ölçümü:** release sürümüyle C: taraması (salt okunur) süresi ve bellek kullanımı henüz ölçülmedi (hedef: 500 bin dosya < 15 sn, çekirdek bellek < 150 MB).
-- **README:** kurulum, kullanım, güvenlik ilkeleri, bilinen sınırlamalar henüz yazılmadı.
-- **E2E'nin `npm` betiği olarak toplanması:** `scripts/shots.mjs`, `shots-small.mjs`, `e2e-delete.mjs` var; tek komutla çalışan bir `npm run e2e` henüz yok.
-- **Gezgin'de göster / aç düğmeleri** gerçek uygulamada elle denenmedi.
+- Yok.
 
 ## Eksik kalan
 
-- Taşınabilir exe ayrıca paketlenmedi (release exe `target/release/diskpilot.exe` tek başına çalışır ama WebView2 gerektirir; ayrı bir zip hazırlanmadı).
+- Yok. (§9'un "temiz ortamda kurulum" maddesi, aşağıda "Test edilemeyen" olarak kayıtlı.)
 
 ## Test edilemeyen (neden)
 
@@ -45,18 +60,22 @@ Rust çekirdeği — `cargo test`: **33 test geçti, 0 başarısız** (19 birim 
 
 - Zoom önbelleği kuralı eklenmedi: belgelenmiş, güvenli bir konum doğrulanamadı.
 - Silme geçmişi geliştirme ve kurulu sürümde ortak dosyadadır (`%LOCALAPPDATA%\com.diskpilot.app\deletions.jsonl`); uçtan uca testin 2 kaydı (test klasörü `Silinecek`) orada görünür.
+- Tam C:\ taramasında (1,66 milyon dosya) işlemin en yüksek belleği 167 MB'tır; 150 MB hedefi 500 bin dosya içindir ve orada sağlanıyor (990 bin dosyada 99 MB).
+- Kaldırılmış uygulama artıklarında kural sezgiseldir: Windows'un kayıtlarında görünmeyen, kurulum kaydı bırakmayan taşınabilir bir programın ayar klasörü "orta kanıt" olarak listelenebilir. Bu yüzden orta kanıtlılar hiçbir zaman seçili gelmez.
 - Tauri, `com.diskpilot.app` kimliğinin `.app` ile bitmesi için macOS uyarısı veriyor; Windows'u etkilemez.
 
-## Test sonuçları (13.12.2026)
+## Test sonuçları (17.12.2026)
 
 | Paket | Geçen | Başarısız | Not |
 |---|---|---|---|
-| Rust birim (lib) | 19 | 0 | cleanup, duplicates, leftovers, safety |
-| Rust entegrasyon (tests/scan_tests.rs) | 14 | 0 | ~10,5 sn |
+| Rust birim (lib) | 24 | 0 | cleanup, duplicates, leftovers (11), safety |
+| Rust entegrasyon (tests/scan_tests.rs) | 14 | 0 | ~10,6 sn |
+| Rust ölçüm (`--ignored`) | perf_delete 2, perf_scan 1 | 0 | sayılar yukarıda |
 | Vitest (format + silme akışı arayüzü) | 10 | 0 | ~2 sn |
 | TypeScript (`tsc --noEmit`) | — | 0 hata | |
-| E2E silme (gerçek uygulama) | 7 kontrol | 0 | scripts/e2e-delete.mjs |
-| Kurulum duman testi | kur / aç / güncelle / kaldır | 0 | NSIS, kullanıcı başına |
+| E2E (`npm run e2e`, gerçek uygulama) | 18 kontrol | 0 | sağ tık menüsü 11 + silme 7 |
+| Kurulum duman testi | kur / aç / güncelle / kaldır | 0 | NSIS 3,57 MB, kullanıcı başına; 17.12'de Terminal panelinden yeniden kuruldu |
+| Taşınabilir zip | aç / kapat | 0 | 2,2 MB |
 
 ## Karar günlüğü
 
@@ -73,3 +92,8 @@ Rust çekirdeği — `cargo test`: **33 test geçti, 0 başarısız** (19 birim 
 - **Geliştirme sürümünde "Yönetici olarak yeniden başlat" kapalı:** dev sunucusu, ilk pencere kapanınca kapanıyor.
 - **İnceleme/test derlemeleri ayrı klasörde** (`.target-review`, `.target-test`): kullanıcının açık penceresinin exe'si kilitli olduğu için aynı klasörde yeniden derleme başarısız oluyordu.
 - **Ekran görüntülerinde Mica yerine düz arka plan:** CDP, Windows'un çizdiği Mica'yı yakalayamaz (saydam alanlar beyaz çıkar); gerçek pencere ayrıca ekrandan doğrulandı.
+- **Silme paralel (rayon):** tek tek silme 20 000 dosyada ~19 dakika sürüyordu (kullanıcı şikâyeti); paralel silme ve tek açılışta tamponlu günlük ile 1,1–1,3 sn.
+- **Sıvı cam tasarım dili:** kullanıcı eski arayüzü "çok klasik" buldu. Mica'ya güvenilmiyor; arka plan uygulamanın kendi aurora gradyanı, paneller yarı saydam ve bulanık.
+- **Kurulum Terminal panelinden:** Claude uygulamasının kabuğu %LOCALAPPDATA% ve %APPDATA% yazımlarını kendi paket klasörüne yönlendiriyor; gerçek kurulum yalnızca sanallaştırılmamış bir kabukta yapılabiliyor.
+- **Artıklarda yaş tek başına güçlü kanıt değil (17.12):** kullanıcı artıkların temizlik sekmesinde silinmesini istedi. Ama kurulum kaydı bırakmayan programların ayarları da uzun süre değişmeden durabilir. Bu yüzden yalnızca "program dosyası silinmiş" kaydı ya da Program Files'ta kaldırıcısız eski klasör seçili gelir; diğerleri kanıtlarıyla listelenir ama kullanıcı seçer.
+- **Taşınabilir zip'teki dosya adı ASCII (BENIOKU.txt):** PowerShell 5.1'in Compress-Archive'ı Türkçe karakterli dosya adını bozuyordu.

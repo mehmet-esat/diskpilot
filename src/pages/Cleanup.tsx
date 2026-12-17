@@ -87,7 +87,8 @@ export function Cleanup() {
         excludedRules: new Set(r.categories.flatMap((c) => c.rules.filter((x) => x.defaultOff).map((x) => x.id))),
         excludedPaths: new Set(),
         recycle: r.recycleBinItems > 0,
-        leftSel: new Set(),
+        // Güçlü kanıtlı kalıntılar seçili gelir; orta kanıtlılar kullanıcı seçmedikçe silinmez
+        leftSel: new Set(r.leftovers.filter((l) => l.confidence === "high").map((l) => l.path)),
       };
       saved = s;
       if (mounted.current) {
@@ -386,8 +387,8 @@ function Leftovers({ items, selected, onChange }: { items: Leftover[]; selected:
     <section className="mt-8">
       <h2 className="font-display text-[17px] leading-6 font-semibold">Kaldırılmış uygulama artıkları</h2>
       <p className="mt-1 max-w-[80ch] text-[13px] text-ink-2">
-        Kurulu uygulamalar listesinde karşılığı olmayan ve hiçbir programın kullanmadığı klasörler. Yanlış eşleşme ihtimaline karşı hiçbiri seçili
-        gelmez; kanıtları okuyup kendiniz seçin.
+        Kaldırılmış programlardan kalan ve artık hiçbir programın kullanmadığı klasörler. Güçlü kanıtlı olanlar seçili gelir; orta kanıtlılar
+        (oyun kaydı, taşınabilir program ya da yakın zamanda kullanılmış olabilir) siz seçmedikçe silinmez. Her birinin kanıtı altında yazar.
       </p>
       {items.length === 0 ? (
         <div className="mt-3 flex items-center gap-2 rounded-lg bg-hover px-4 py-3 text-[13px] text-ink-2">
@@ -412,6 +413,7 @@ function Leftovers({ items, selected, onChange }: { items: Leftover[]; selected:
                     {l.path}
                   </span>
                   <Badge tone={l.confidence === "high" ? "ok" : "warn"}>{l.confidence === "high" ? "Güçlü kanıt" : "Orta kanıt"}</Badge>
+                  {l.confidence !== "high" && <Badge>Seçili gelmez</Badge>}
                 </p>
                 <ul className="mt-1 space-y-0.5 text-[12px] text-ink-2">
                   {l.evidence.map((e) => (

@@ -2,6 +2,7 @@
 // yalnızca 1. onay penceresinin açıldığı doğrulanır, sonra vazgeçilir: hiçbir şey silinmez.
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
 const testRoot = join(process.env.TEMP, "DiskPilot-test-e2e");
@@ -14,6 +15,32 @@ const check = (label, ok) => {
   console.log(`${ok ? "GEÇTİ " : "KALDI "} ${label}`);
   if (!ok) process.exitCode = 1;
 };
+
+
+// Dosya Gezgini pencereleri (Shell.Application üzerinden): yalnızca testin açtığı pencereler kapatılır
+const explorerWindows = () =>
+  execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/explorer-windows.ps1"], { encoding: "utf8" })
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((l) => {
+      const [hwnd, path] = l.split("\t");
+      return { hwnd, path: (path ?? "").toLowerCase() };
+    });
+const closeExplorer = (hwnd) =>
+  execFileSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/explorer-windows.ps1", "-Close", hwnd]);
+async function opensExplorerAt(action, folder) {
+  const before = new Set(explorerWindows().map((w) => w.hwnd));
+  await action();
+  for (let i = 0; i < 30; i++) {
+    await page.waitForTimeout(300);
+    const w = explorerWindows().find((x) => !before.has(x.hwnd) && x.path === folder.toLowerCase());
+    if (w) {
+      closeExplorer(w.hwnd);
+      return true;
+    }
+  }
+  return false;
+}
 
 await page.getByRole("button", { name: "Depolama gezgini", exact: true }).first().click();
 await page.evaluate(async (p) => (await import("/src/lib/scanController.ts")).beginScan(p), testRoot);
@@ -33,6 +60,22 @@ for (const l of ["Dosya Gezgini'nde aç", "Dosya Gezgini'nde göster", "Bu klas�
 // Esc ile kapanır
 await page.keyboard.press("Escape");
 check("Esc ile kapandı", (await menu.count()) === 0);
+
+// "Dosya Gezgini'nde aç" klasörün kendisini, "göster" üst klasörünü açar
+check(
+  "Dosya Gezgini'nde aç: Oyunlar klasörü açıldı",
+  await opensExplorerAt(async () => {
+    await row.click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "Dosya Gezgini'nde aç" }).click();
+  }, join(testRoot, "Oyunlar")),
+);
+check(
+  "Dosya Gezgini'nde göster: üst klasör açıldı",
+  await opensExplorerAt(async () => {
+    await row.click({ button: "right" });
+    await menu.getByRole("menuitem", { name: "Dosya Gezgini'nde göster" }).click();
+  }, testRoot),
+);
 
 // "Bu klasörün içine gir" klasöre odaklanır
 await row.click({ button: "right" });
