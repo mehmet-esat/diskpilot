@@ -1,5 +1,6 @@
 pub mod cleanup;
 pub mod duplicates;
+pub mod known;
 pub mod fsops;
 pub mod leftovers;
 pub mod platform;

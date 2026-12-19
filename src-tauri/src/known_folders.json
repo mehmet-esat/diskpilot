@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "folders": [
+    {
+      "id": "windows", "level": "keep", "subtree": true,
+      "paths": ["%WINDIR%"],
+      "title": "Windows sistem klasörü",
+      "what": "İşletim sisteminin kendisi.",
+      "ifDeleted": "Windows bozulur, açılmayabilir. DiskPilot bu klasörü zaten silmez; yer açmak için Windows'un Disk Temizleme aracını kullanın."
+    },
+    {
+      "id": "program-files", "level": "keep", "subtree": true,
+      "paths": ["%ProgramFiles%", "%ProgramFiles(x86)%"],
+      "title": "Kurulu programlar",
+      "what": "Bilgisayara kurulmuş programların dosyaları.",
+      "ifDeleted": "Program çalışmaz ama Windows onu hâlâ kurulu sanır. Programı Ayarlar > Uygulamalar'dan kaldırın."
+    },
+    {
+      "id": "programdata", "level": "keep", "subtree": false,
+      "paths": ["%ProgramData%"],
+      "title": "Programların ortak verileri",
+      "what": "Programların tüm kullanıcılar için tuttuğu ayar ve veriler.",
+      "ifDeleted": "Klasörün tamamı silinirse birçok program bozulur. İçindeki klasörlere tek tek bakın."
+    },
+    {
+      "id": "users-root", "level": "keep", "subtree": false,
+      "paths": ["%SystemDrive%\\Users"],
+      "title": "Kullanıcı hesapları",
+      "what": "Bu bilgisayardaki bütün kullanıcıların klasörleri.",
+      "ifDeleted": "Hesaplar bozulur. İçindeki klasörlere tek tek bakın."
+    },
+    {
+      "id": "user-profile", "level": "keep", "subtree": false,
+      "paths": ["%USERPROFILE%"],
+      "title": "Kullanıcı klasörün",
+      "what": "Hesabının bütün dosyaları ve programların ayarları.",
+      "ifDeleted": "Hesabın bozulur. İçindeki klasörlere tek tek bakın."
+    },
+    {
+      "id": "appdata", "level": "keep", "subtree": false,
+      "paths": ["%USERPROFILE%\\AppData", "%LOCALAPPDATA%", "%APPDATA%", "%USERPROFILE%\\AppData\\LocalLow"],
+      "title": "Uygulama verileri",
+      "what": "Programların ayarları, oturumları, oyun kayıtları ve önbellekleri burada durur.",
+      "ifDeleted": "Tamamı silinirse programların ayarları, oturumları ve oyun kayıtları gider. İçindeki klasörlere tek tek bakın; bilinen önbellekler ayrıca işaretlidir."
+    },
+    {
+      "id": "personal", "level": "keep", "subtree": true,
+      "paths": ["%USERPROFILE%\\Desktop", "%USERPROFILE%\\Documents", "%USERPROFILE%\\Pictures", "%USERPROFILE%\\Videos", "%USERPROFILE%\\Music"],
+      "title": "Kişisel dosyalar",
+      "what": "Senin oluşturduğun ya da kaydettiğin belgeler, fotoğraflar, videolar.",
+      "ifDeleted": "Geri gelmez. Silmeden önce içine bakın ve gerekmeyenleri tek tek seçin."
+    },
+    {
+      "id": "downloads", "level": "keep", "subtree": true,
+      "paths": ["%USERPROFILE%\\Downloads"],
+      "title": "İndirilenler",
+      "what": "İnternetten indirdiğin dosyalar.",
+      "ifDeleted": "Geri gelmez. Çoğu zaman gereksiz kurulum dosyaları birikir ama içine bakmadan topluca silmeyin."
+    },
+    {
+      "id": "saved-games", "level": "keep", "subtree": true,
+      "paths": ["%USERPROFILE%\\Saved Games"],
+      "title": "Oyun kayıtları",
+      "what": "Bazı oyunların kayıt dosyaları ve ayarları.",
+      "ifDeleted": "Oyundaki ilerlemen gider; buluta yedeklenmeyen kayıtlar geri gelmez."
+    },
+    {
+      "id": "onedrive", "level": "keep", "subtree": true,
+      "paths": ["%USERPROFILE%\\OneDrive", "%OneDrive%"],
+      "title": "OneDrive dosyaları",
+      "what": "OneDrive ile buluta eşitlenen dosyalar.",
+      "ifDeleted": "Buradan silinen dosya buluttan ve diğer cihazlarından da silinir."
+    },
+    {
+      "id": "store-packages", "level": "keep", "subtree": false,
+      "paths": ["%LOCALAPPDATA%\\Packages"],
+      "title": "Microsoft Store uygulama verileri",
+      "what": "Store'dan kurulan uygulamaların (Claude, Teams vb.) ayarları ve verileri.",
+      "ifDeleted": "Tamamı silinirse bu uygulamaların ayarları ve oturumları gider. İçindeki klasörlere tek tek bakın."
+    },
+    {
+      "id": "epic-games", "level": "keep", "subtree": true,
+      "names": ["Epic Games"],
+      "title": "Epic Games oyunları",
+      "what": "Epic Games Launcher ile kurulmuş oyunlar.",
+      "ifDeleted": "Oyun bozulur ama launcher onu kurulu sanmaya devam eder. Oyunu Epic Games Launcher'dan kaldırın."
+    },
+    {
+      "id": "steam-library", "level": "keep", "subtree": true,
+      "names": ["steamapps"],
+      "title": "Steam oyunları",
+      "what": "Steam ile kurulmuş oyunlar ve indirmeleri.",
+      "ifDeleted": "Oyun bozulur. Oyunu Steam kitaplığından kaldırın."
+    },
+    {
+      "id": "recycle-bin", "level": "keep", "subtree": true,
+      "names": ["$Recycle.Bin"],
+      "title": "Geri Dönüşüm Kutusu",
+      "what": "Silinen dosyaların geri alınabilmesi için beklediği yer.",
+      "ifDeleted": "DiskPilot bu klasörü silmez. Temizlik ekranından ya da Geri Dönüşüm Kutusu'ndan boşaltın."
+    },
+    {
+      "id": "system-volume", "level": "keep", "subtree": true,
+      "names": ["System Volume Information"],
+      "title": "Sistem geri yükleme verileri",
+      "what": "Windows'un geri yükleme noktaları ve dizin bilgileri.",
+      "ifDeleted": "DiskPilot bu klasörü silmez. Geri yükleme noktalarını Sistem Özellikleri > Sistem Koruması'ndan yönetin."
+    },
+    {
+      "id": "system-files", "level": "keep", "subtree": false,
+      "paths": ["%SystemDrive%\\pagefile.sys", "%SystemDrive%\\hiberfil.sys", "%SystemDrive%\\swapfile.sys"],
+      "title": "Windows sanal bellek / hazırda bekletme dosyası",
+      "what": "Windows'un bellek taşınca ya da hazırda bekletmede kullandığı dosya.",
+      "ifDeleted": "DiskPilot bu dosyayı silmez. Boyutu Windows ayarlarından küçültülebilir."
+    },
+
+    {
+      "id": "shader-cache", "level": "caution", "subtree": true,
+      "paths": [
+        "%LOCALAPPDATA%\\NVIDIA\\DXCache", "%LOCALAPPDATA%\\NVIDIA\\GLCache", "%LOCALAPPDATA%\\NVIDIA Corporation\\NV_Cache",
+        "%LOCALAPPDATA%\\AMD\\DxCache", "%LOCALAPPDATA%\\AMD\\DxcCache", "%LOCALAPPDATA%\\AMD\\VkCache",
+        "%LOCALAPPDATA%\\D3DSCache"
+      ],
+      "names": ["shadercache"],
+      "title": "Shader (gölgelendirici) önbelleği",
+      "what": "Ekran kartının oyunlar için derlediği gölgelendiriciler. Oyun her açılışta yeniden derlemesin diye saklanır.",
+      "ifDeleted": "Kendiliğinden yeniden oluşur ama her oyun ilk açılışta gölgelendiricileri baştan derler: büyük oyunlarda 10-30 dakika bekleme ve oyun içinde takılma olabilir. Genelde yalnızca sürücü güncellemesinden sonra sorun varsa silinir."
+    },
+    {
+      "id": "huggingface", "level": "caution", "subtree": true,
+      "paths": ["%USERPROFILE%\\.cache\\huggingface"],
+      "title": "Hugging Face yapay zekâ modelleri",
+      "what": "Yapay zekâ programlarının indirdiği modeller ve veri setleri.",
+      "ifDeleted": "Bir program bu modeli yeniden isterse baştan indirilir (çoğu zaman birkaç GB). Kullanmadığın modelleri silebilirsin."
+    },
+    {
+      "id": "ollama-models", "level": "caution", "subtree": true,
+      "paths": ["%USERPROFILE%\\.ollama\\models"],
+      "title": "Ollama modelleri",
+      "what": "Ollama'nın bilgisayarda çalıştırdığı yapay zekâ modelleri.",
+      "ifDeleted": "Modeller gider, Ollama'da yeniden indirmen gerekir. Ollama içinden 'ollama rm <model>' ile tek tek silmek daha temizdir."
+    },
+    {
+      "id": "android-avd", "level": "caution", "subtree": true,
+      "paths": ["%USERPROFILE%\\.android\\avd"],
+      "title": "Android emülatörü sanal cihazları",
+      "what": "Android Studio emülatörünün sanal telefonları.",
+      "ifDeleted": "Sanal cihazlar ve içlerindeki uygulamalar ile veriler gider. Android Studio > Device Manager'dan silmek daha temizdir. Gerçek telefonla deniyorsan genelde gerekmez."
+    },
+    {
+      "id": "android-sdk", "level": "caution", "subtree": true,
+      "paths": ["%LOCALAPPDATA%\\Android\\Sdk"],
+      "title": "Android SDK",
+      "what": "Android uygulaması derlemek için gereken araçlar.",
+      "ifDeleted": "Android derlemeleri çalışmaz; Android Studio ile yeniden kurulması gerekir."
+    },
+    {
+      "id": "gradle-caches", "level": "caution", "subtree": true,
+      "paths": ["%USERPROFILE%\\.gradle\\caches"],
+      "title": "Gradle önbelleği",
+      "what": "Android/Java derlemelerinin indirdiği kütüphaneler ve derleme önbelleği.",
+      "ifDeleted": "Sonraki derlemede her şey yeniden indirilir; ilk derleme dakikalarca uzar."
+    },
+    {
+      "id": "maven-repo", "level": "caution", "subtree": true,
+      "paths": ["%USERPROFILE%\\.m2\\repository"],
+      "title": "Maven kütüphaneleri",
+      "what": "Java projelerinin indirdiği kütüphaneler.",
+      "ifDeleted": "Sonraki derlemede yeniden indirilir; ilk derleme uzar."
+    },
+    {
+      "id": "rustup", "level": "caution", "subtree": true,
+      "paths": ["%USERPROFILE%\\.rustup"],
+      "title": "Rust derleyicileri",
+      "what": "rustup ile kurulmuş Rust araç zincirleri.",
+      "ifDeleted": "Rust projeleri derlenmez; rustup ile yeniden kurulması gerekir."
+    },
+    {
+      "id": "node-modules", "level": "caution", "subtree": true,
+      "names": ["node_modules"],
+      "title": "Proje paketleri (node_modules)",
+      "what": "Bir JavaScript projesinin indirilmiş paketleri.",
+      "ifDeleted": "Proje çalışmaz; proje klasöründe 'npm install' ile yeniden kurulur."
+    },
+
+    {
+      "id": "user-temp", "level": "safe", "subtree": true,
+      "paths": ["%TEMP%"],
+      "title": "Geçici dosyalar",
+      "what": "Programların iş bitince silmesi gereken geçici dosyaları.",
+      "ifDeleted": "Genelde bir şey bozulmaz. O an çalışan bir kurulumun dosyaları da burada olabilir; Temizlik ekranı son 24 saatteki dosyaları bu yüzden atlar."
+    },
+    {
+      "id": "pip-cache", "level": "safe", "subtree": true,
+      "paths": ["%LOCALAPPDATA%\\pip\\cache"],
+      "title": "Python paket önbelleği (pip)",
+      "what": "pip'in indirdiği paketlerin kopyaları.",
+      "ifDeleted": "Hiçbir şey bozulmaz; paketler gerekince yeniden indirilir. 'pip cache purge' komutu da aynı işi yapar."
+    },
+    {
+      "id": "npm-cache", "level": "safe", "subtree": true,
+      "paths": ["%LOCALAPPDATA%\\npm-cache", "%APPDATA%\\npm-cache"],
+      "title": "npm paket önbelleği",
+      "what": "npm'in indirdiği paketlerin kopyaları.",
+      "ifDeleted": "Hiçbir şey bozulmaz; paketler gerekince yeniden indirilir. 'npm cache clean --force' da aynı işi yapar."
+    },
+    {
+      "id": "yarn-cache", "level": "safe", "subtree": true,
+      "paths": ["%LOCALAPPDATA%\\Yarn\\Cache"],
+      "title": "Yarn paket önbelleği",
+      "what": "Yarn'ın indirdiği paketlerin kopyaları.",
+      "ifDeleted": "Hiçbir şey bozulmaz; paketler gerekince yeniden indirilir."
+    },
+    {
+      "id": "nuget-cache", "level": "safe", "subtree": true,
+      "paths": ["%LOCALAPPDATA%\\NuGet\\v3-cache"],
+      "title": "NuGet indirme önbelleği",
+      "what": ".NET paketlerinin indirme önbelleği.",
+      "ifDeleted": "Hiçbir şey bozulmaz; paketler gerekince yeniden indirilir."
+    },
+    {
+      "id": "cargo-registry", "level": "safe", "subtree": true,
+      "paths": ["%USERPROFILE%\\.cargo\\registry"],
+      "title": "Rust paket önbelleği",
+      "what": "Cargo'nun indirdiği Rust paketleri.",
+      "ifDeleted": "Hiçbir şey bozulmaz; sonraki derlemede paketler yeniden indirilir."
+    },
+    {
+      "id": "crash-dumps", "level": "safe", "subtree": true,
+      "paths": ["%LOCALAPPDATA%\\CrashDumps"],
+      "title": "Çökme dökümleri",
+      "what": "Çöken programların hata ayıklama dökümleri.",
+      "ifDeleted": "Hiçbir şey bozulmaz; yalnızca geliştiricilerin hata araması için kullanılır."
+    },
+    {
+      "id": "inet-cache", "level": "safe", "subtree": true,
+      "paths": ["%LOCALAPPDATA%\\Microsoft\\Windows\\INetCache"],
+      "title": "Windows internet önbelleği",
+      "what": "Windows ve eski Edge bileşenlerinin internet önbelleği.",
+      "ifDeleted": "Hiçbir şey bozulmaz; gerekince yeniden oluşur."
+    },
+    {
+      "id": "wer", "level": "safe", "subtree": true,
+      "paths": ["%LOCALAPPDATA%\\Microsoft\\Windows\\WER"],
+      "title": "Windows hata raporları",
+      "what": "Windows'un çökmeler için hazırladığı raporlar.",
+      "ifDeleted": "Hiçbir şey bozulmaz."
+    },
+    {
+      "id": "chromium-cache", "level": "safe", "subtree": true,
+      "names": ["Cache_Data", "GPUCache", "Code Cache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache"],
+      "title": "Uygulama önbelleği (tarayıcı motoru)",
+      "what": "Chrome, Edge, Discord, VS Code gibi Chromium tabanlı uygulamaların disk önbelleği.",
+      "ifDeleted": "Hiçbir şey bozulmaz; uygulama gerektiğinde yeniden oluşturur. Uygulama açıkken bazı dosyalar silinemeyebilir."
+    }
+  ]
+}
