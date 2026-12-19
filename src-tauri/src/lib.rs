@@ -68,15 +68,14 @@ fn pct(a: u64, b: u64) -> f64 {
     if b == 0 { 0.0 } else { a as f64 * 100.0 / b as f64 }
 }
 
-fn dir_row(nodes: &[Node], idx: u32, parent_total: u64, root_total: u64) -> Row {
+fn dir_row(nodes: &[Node], idx: u32, parent_total: u64, root_total: u64, known: Option<known::KnownRef>) -> Row {
     let n = &nodes[idx as usize];
-    let path = platform::display_path(&scan::node_path(nodes, idx));
     Row {
         kind: "dir",
         id: idx,
         name: n.name.to_string(),
-        known: known::Classifier::global().classify(&path),
-        path,
+        known,
+        path: platform::display_path(&scan::node_path(nodes, idx)),
         size: n.total_size,
         files: n.total_files,
         dirs: n.total_dirs,
@@ -337,7 +336,7 @@ fn get_node(state: State<'_, AppState>, id: u32) -> Result<serde_json::Value, St
     crumbs.reverse();
     let n = &nodes[id as usize];
     Ok(serde_json::json!({
-        "row": dir_row(&nodes, id, parent_total, root_total),
+        "row": dir_row(&nodes, id, parent_total, root_total, known::Classifier::global().classify(&platform::display_path(&scan::node_path(&nodes, id)))),
         "crumbs": crumbs,
         "ownSize": n.own_size,
         "ownFiles": n.own_files,
@@ -353,18 +352,26 @@ fn get_children(
     include_files: bool,
 ) -> Result<Vec<Row>, String> {
     let tree = session_tree(&state)?;
-    let mut rows: Vec<Row> = {
+    let classifier = known::Classifier::global();
+    let mut scope = {
         let nodes = tree.nodes.read();
         if id as usize >= nodes.len() {
             return Err("Öğe bulunamadı.".into());
         }
+        classifier.scope(&platform::display_path(&scan::node_path(&nodes, id)))
+    };
+    let mut rows: Vec<Row> = {
+        let nodes = tree.nodes.read();
         let parent = &nodes[id as usize];
         let root_total = nodes[0].total_size;
         parent
             .children
             .iter()
             .filter(|&&c| nodes[c as usize].flags & flags::DELETED == 0)
-            .map(|&c| dir_row(&nodes, c, parent.total_size, root_total))
+            .map(|&c| {
+                let known = classifier.child(&mut scope, &nodes[c as usize].name).0;
+                dir_row(&nodes, c, parent.total_size, root_total, known)
+            })
             .collect()
     };
     if include_files {
@@ -372,14 +379,12 @@ fn get_children(
             let nodes = tree.nodes.read();
             (nodes[id as usize].total_size, nodes[0].total_size, platform::display_path(&scan::node_path(&nodes, id)))
         };
-        let classifier = known::Classifier::global();
         for f in scan::list_files(&tree, id) {
-            let path = platform::join(&parent_path, &f.name);
             rows.push(Row {
                 kind: "file",
                 id,
-                known: classifier.classify(&path),
-                path,
+                known: classifier.child(&mut scope, &f.name).0,
+                path: platform::join(&parent_path, &f.name),
                 name: f.name,
                 size: f.size,
                 files: 1,
@@ -423,7 +428,17 @@ struct VizNode {
     children: Vec<VizNode>,
 }
 
-fn viz(nodes: &[Node], idx: u32, path: &str, depth: u32, max_children: usize) -> VizNode {
+/// `known` bu düğümün sınıfı, `scope` içindekilerinin kapsamı (artımlı sınıflandırma; her düğüm için yolu baştan gezmez).
+fn viz(
+    nodes: &[Node],
+    idx: u32,
+    path: &str,
+    known: Option<known::KnownRef>,
+    scope: &mut known::Scope,
+    depth: u32,
+    max_children: usize,
+) -> VizNode {
+    let classifier = known::Classifier::global();
     let n = &nodes[idx as usize];
     let mut children = Vec::new();
     if depth > 0 {
@@ -436,10 +451,13 @@ fn viz(nodes: &[Node], idx: u32, path: &str, depth: u32, max_children: usize) ->
         kids.sort_by(|a, b| nodes[*b as usize].total_size.cmp(&nodes[*a as usize].total_size));
         let rest: u64 = kids.iter().skip(max_children).map(|&c| nodes[c as usize].total_size).sum();
         for &c in kids.iter().take(max_children) {
-            let child_path = platform::join(path, &nodes[c as usize].name);
-            children.push(viz(nodes, c, &child_path, depth - 1, max_children));
+            let name = &nodes[c as usize].name;
+            let child_path = platform::join(path, name);
+            let (child_known, child_inside) = classifier.child(scope, name);
+            let mut child_scope = classifier.child_scope(scope, name, child_inside);
+            children.push(viz(nodes, c, &child_path, child_known, &mut child_scope, depth - 1, max_children));
         }
-        let inside = known::Classifier::global().classify_inside(path);
+        let inside = scope.inside();
         let aggregate = |name: &str, size: u64, kind: &'static str| VizNode {
             id: idx,
             name: name.into(),
@@ -464,7 +482,7 @@ fn viz(nodes: &[Node], idx: u32, path: &str, depth: u32, max_children: usize) ->
         size: n.total_size,
         kind: "dir",
         flags: n.flags,
-        known: known::Classifier::global().classify(path),
+        known,
         children,
     }
 }
@@ -477,7 +495,9 @@ fn get_viz(state: State<'_, AppState>, id: u32, depth: u32) -> Result<VizNode, S
         return Err("Öğe bulunamadı.".into());
     }
     let path = platform::display_path(&scan::node_path(&nodes, id));
-    Ok(viz(&nodes, id, &path, depth.clamp(1, 4), 48))
+    let classifier = known::Classifier::global();
+    let mut scope = classifier.scope(&path);
+    Ok(viz(&nodes, id, &path, classifier.classify(&path), &mut scope, depth.clamp(1, 4), 48))
 }
 
 #[tauri::command]

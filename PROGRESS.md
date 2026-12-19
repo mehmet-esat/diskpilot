@@ -47,7 +47,8 @@ Rust çekirdeği — `cargo test --release`: **38 test geçti, 0 başarısız** 
   - Grafikte sağ tık: ağaçtakiyle aynı menü. "Bu klasördeki dosyalar" / "Diğer klasörler" için yalnızca "içine gir" çıkar, kök için menü açılmaz. Silme iki onaylı akıştan geçer.
   - Silme onayı: sarı ve kırmızı klasörlerin açıklaması uyarıların en üstünde. Kırmızılar kırmızı yazıyla gösterilir ve kullanıcı kararıyla uyarıyla silinebilir. Korumalı yollar değişmedi, yine asla silinmez.
   - **Bu sırada bulunan eski hata:** `.rim` cam sınıfının katmansız `position: relative` kuralı Tailwind'in `fixed`/`absolute` sınıflarını eziyordu. Sağ tık menüsü sayfayı ~230 px kaydırıp pencere genişliğine yayılıyordu, grafik ipucu da grafiğin altında görünmez kalıyordu. Kural `@layer components` içine alındı, iki durum için e2e kontrolü eklendi.
-  - Testler: `known::*` 12, `prepare_warns_for_known_folder_first` (entegrasyon), Vitest `KnownBadge` 3, `Legend` 3, `vizNodeToRow` 3, silme onayı sıralaması 1; e2e'de grafik sağ tık, ipucu konumu, menü konumu ve renk açıklaması kontrolleri. Görsel inceleme: kullanıcı klasörü salt okunur tarandı, açık ve koyu temada 8'er ekran (`docs/screenshots/known/`). Konsol hatası yok.
+  - **Bağımsız gözden geçirme sonrası düzeltmeler:** (1) grafik etiket rengi artık WCAG kontrastına göre seçiliyor; bütün güvenlik tonlarında ≥ 4,5:1 (önceden koyu temada sarı üstünde beyaz 2,6:1'di); koyu tema yeşili açıldı. (2) Sınıflandırma hızlandı: kalıplar önceden derleniyor, ağaç ve grafik çocukları üst klasörün kapsamından artımlı sınıflanıyor. 30 000 dosyalık klasör ~930 ms yerine 10 ms. (3) Sürücü köküne çözülen ortam değişkeni (ör. TEMP=D:\) artık bütün sürücüyü "Güvenle silinir" yapamıyor.
+  - Testler: `known::*` 14, `prepare_warns_for_known_folder_first` (entegrasyon), Vitest `KnownBadge` 3, `Legend` 3, `vizNodeToRow` 3, silme onayı sıralaması 1; e2e'de grafik sağ tık, ipucu konumu, menü konumu ve renk açıklaması kontrolleri. Görsel inceleme: kullanıcı klasörü salt okunur tarandı, açık ve koyu temada 8'er ekran (`docs/screenshots/known/`). Konsol hatası yok.
 
 ## Devam eden
 
@@ -77,10 +78,10 @@ Rust çekirdeği — `cargo test --release`: **38 test geçti, 0 başarısız** 
 
 | Paket | Geçen | Başarısız | Not |
 |---|---|---|---|
-| Rust birim (lib) | 36 | 0 | cleanup, duplicates, known (12), leftovers (11), safety |
+| Rust birim (lib) | 38 | 0 | cleanup, duplicates, known (14), leftovers (11), safety |
 | Rust entegrasyon (tests/scan_tests.rs) | 15 | 0 | ~10,6 sn |
-| Rust ölçüm (`--ignored`) | perf_delete 2, perf_scan 1 | 0 | 17.12 sayıları (bu değişiklikte yeniden ölçülmedi) |
-| Vitest | 20 | 0 | format, silme akışı, rozet, renk açıklaması, grafik menüsü |
+| Rust ölçüm (`--ignored`) | perf_delete 2, perf_scan 1, known::perf_children 1 | 0 | sınıflandırma: 30 000 dosya 10 ms (kapsamla), 20 ms (tam yol) |
+| Vitest | 44 | 0 | format, silme akışı, rozet, renk açıklaması, grafik menüsü, etiket kontrastı (24) |
 | TypeScript (`tsc --noEmit`) | — | 0 hata | |
 | E2E (`npm run e2e`, gerçek uygulama) | 26 kontrol | 0 | sağ tık menüsü + grafik 19, silme 7 |
 | Kurulum duman testi | kur / aç / güncelle / kaldır | 0 | 17.12 (yeni özellik henüz kurulu sürümde değil) |
@@ -112,3 +113,5 @@ Rust çekirdeği — `cargo test --release`: **38 test geçti, 0 başarısız** 
 - **En derin eşleşme kazanır:** Belgeler içindeki `node_modules` "kişisel dosya" değil, "proje paketleri"dir.
 - **Grafikteki "Bu klasördeki dosyalar" / "Diğer klasörler" üst klasörün sınıfını "içinde" olarak alır:** yoksa DXCache'in kendi dosyaları güvenlik modunda gri görünüyordu.
 - **Renk açıklamasındaki toplamlar ekranda boyanan en alt kutulardan hesaplanır:** ilk düzeyden hesaplanınca Local görünümünde sarı alan 47 GB iken açıklama 23 GB diyordu (görsel incelemede bulundu, teste eklendi).
+- **Grafik etiket rengi kontrasta göre (19.12):** eski parlaklık eşiği sarı ve yeşil üstünde beyaz yazı seçiyordu (2,5–2,6:1). Artık koyu ve beyaz yazıdan kontrastı yüksek olan seçilir; klasör modunda da bazı kutularda yazı koyulaştı.
+- **Tek parçalı kalıp yok sayılır:** sürücü köküne çözülen bir değişken bütün sürücüyü yeşile boyamasın diye.

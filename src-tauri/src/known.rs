@@ -68,10 +68,37 @@ const RANK_PATH: u8 = 0;
 const RANK_NAME: u8 = 1;
 const RANK_CLEANUP: u8 = 2;
 
+/// Önceden derlenmiş kalıp parçası: düz parçalar `==` ile, jokerli olanlar `wildcard` ile karşılaştırılır.
+enum Seg {
+    Lit(String),
+    Glob(String),
+}
+
+impl Seg {
+    fn matches(&self, s: &str) -> bool {
+        match self {
+            Seg::Lit(l) => l == s,
+            Seg::Glob(g) => cleanup::wildcard(g, s),
+        }
+    }
+}
+
 struct PathPat {
-    segs: Vec<String>,
+    segs: Vec<Seg>,
     entry: usize,
     rank: u8,
+}
+
+pub struct Scope {
+    segs: Vec<String>,
+    inside: Option<KnownRef>,
+}
+
+impl Scope {
+    /// Bu klasörün içindekilerin sınıfı.
+    pub fn inside(&self) -> Option<KnownRef> {
+        self.inside.clone()
+    }
 }
 
 pub struct Classifier {
@@ -140,9 +167,14 @@ impl Classifier {
     fn add_path(&mut self, pattern: &str, vars: &HashMap<String, String>, entry: usize, rank: u8) {
         let Some(p) = expand(pattern, vars) else { return };
         let segs = segments(&p);
-        if segs.is_empty() {
+        // Sürücü köküne çözülen kalıp (ör. TEMP=D:\) bütün sürücüyü sınıflamasın
+        if segs.len() < 2 {
             return;
         }
+        let segs = segs
+            .into_iter()
+            .map(|x| if x.contains(['*', '?']) { Seg::Glob(x) } else { Seg::Lit(x) })
+            .collect::<Vec<_>>();
         self.paths.entry(segs.len()).or_default().push(PathPat { segs, entry, rank });
     }
 
@@ -151,7 +183,7 @@ impl Classifier {
         let mut best: Option<(u8, usize)> = None;
         if let Some(list) = self.paths.get(&prefix.len()) {
             for p in list {
-                if p.segs.iter().zip(prefix).all(|(pat, s)| cleanup::wildcard(pat, s)) && best.is_none_or(|(r, _)| p.rank < r) {
+                if p.segs.iter().zip(prefix).all(|(pat, s)| pat.matches(s)) && best.is_none_or(|(r, _)| p.rank < r) {
                     best = Some((p.rank, p.entry));
                 }
             }
@@ -189,6 +221,36 @@ impl Classifier {
     /// Klasörün içindekiler (kendi dosyaları, gruplanmış küçük alt klasörler) için sınıf: hep "içinde".
     pub fn classify_inside(&self, path: &str) -> Option<KnownRef> {
         self.walk(&segments(path), true)
+    }
+
+    /// Bir klasörün çocuklarını tek tek tam yoldan yeniden sınıflamamak için kapsam (artımlı sınıflandırma).
+    pub fn scope(&self, path: &str) -> Scope {
+        let segs = segments(path);
+        let inside = self.walk(&segs, true);
+        Scope { segs, inside }
+    }
+
+    /// Kapsamdaki bir çocuğun sınıfı ve çocuğun içindekilerin sınıfı: `(classify, classify_inside)` ile aynı.
+    pub fn child(&self, scope: &mut Scope, name: &str) -> (Option<KnownRef>, Option<KnownRef>) {
+        scope.segs.push(name.to_lowercase());
+        let m = self.match_at(&scope.segs);
+        scope.segs.pop();
+        match m {
+            Some(i) => {
+                let e = &self.entries[i];
+                let direct = KnownRef { id: e.id.clone(), level: e.level, inherited: false };
+                let inside = if e.subtree { Some(KnownRef { inherited: true, ..direct.clone() }) } else { scope.inside.clone() };
+                (Some(direct), inside)
+            }
+            None => (scope.inside.clone(), scope.inside.clone()),
+        }
+    }
+
+    /// Çocuğun kendi kapsamı (`child`'ın verdiği `inside` ile).
+    pub fn child_scope(&self, scope: &Scope, name: &str, inside: Option<KnownRef>) -> Scope {
+        let mut segs = scope.segs.clone();
+        segs.push(name.to_lowercase());
+        Scope { segs, inside }
     }
 
     fn walk(&self, segs: &[String], inside: bool) -> Option<KnownRef> {
@@ -379,5 +441,81 @@ mod inside_tests {
         // AppData'nın içi alt ağaç değil: tanınmıyor
         assert_eq!(c.classify_inside(r"C:\U\AppData\Local"), None);
         assert_eq!(c.classify_inside(r"D:\bilinmeyen"), None);
+    }
+}
+
+#[cfg(test)]
+mod review_tests {
+    use super::*;
+
+    fn c() -> Classifier {
+        let mut v = HashMap::new();
+        for (k, x) in [
+            ("LOCALAPPDATA", r"C:\U\AppData\Local"),
+            ("APPDATA", r"C:\U\AppData\Roaming"),
+            ("USERPROFILE", r"C:\U"),
+            ("TEMP", r"C:\U\AppData\Local\Temp"),
+            ("WINDIR", r"C:\Windows"),
+            ("SYSTEMDRIVE", "C:"),
+            ("PROGRAMFILES", r"C:\Program Files"),
+        ] {
+            v.insert(k.to_string(), x.to_string());
+        }
+        Classifier::new(&v)
+    }
+
+    /// Sürücü köküne çözülen değişken bütün sürücüyü yeşile boyamamalı.
+    #[test]
+    fn drive_root_variable_ignored() {
+        let mut v = HashMap::new();
+        v.insert("TEMP".to_string(), r"D:\".to_string());
+        let c = Classifier::new(&v);
+        assert_eq!(c.classify(r"D:\Belgelerim\tez.docx"), None);
+    }
+
+    /// Artımlı sınıflandırma (kapsam + çocuk) tam yol sınıflandırmasıyla aynı sonucu vermeli.
+    #[test]
+    fn scope_matches_full_classify() {
+        let c = c();
+        let cases: &[(&str, &[&str])] = &[
+            (r"C:\U\AppData\Local", &["NVIDIA", "D3DSCache", "pip", "Temp", "Bilinmeyen", "Packages"]),
+            (r"C:\U\AppData\Local\NVIDIA", &["DXCache", "GLCache", "x"]),
+            (r"C:\U\AppData\Local\NVIDIA\DXCache", &["a.bin", "alt"]),
+            (r"C:\U", &["AppData", "Documents", ".android", ".cache", "Epic Games"]),
+            (r"C:\U\Documents\p", &["node_modules", "src"]),
+            (r"C:\U\AppData\Roaming\discord\Cache", &["Cache_Data"]),
+            (r"C:\", &["Windows", "Program Files", "Users", "pagefile.sys", "Oyunlar"]),
+            (r"D:\x", &["GPUCache", "y"]),
+        ];
+        for (parent, names) in cases {
+            let mut s = c.scope(parent);
+            assert_eq!(s.inside(), c.classify_inside(parent), "inside {parent}");
+            for name in *names {
+                let full = format!("{}\\{}", parent.trim_end_matches('\\'), name);
+                let (known, inside) = c.child(&mut s, name);
+                assert_eq!(known, c.classify(&full), "known {full}");
+                assert_eq!(inside, c.classify_inside(&full), "inside {full}");
+            }
+        }
+    }
+
+    /// Ölçüm: `cargo test --release --lib known -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn perf_children() {
+        let c = c();
+        let names: Vec<String> = (0..30_000).map(|i| format!("dosya_{i}.tmp")).collect();
+        let t = std::time::Instant::now();
+        let mut s = c.scope(r"C:\U\AppData\Local\Temp");
+        let mut n = 0;
+        for name in &names {
+            n += c.child(&mut s, name).0.is_some() as usize;
+        }
+        println!("30 000 dosya (kapsamla): {:?}, {n} tanındı", t.elapsed());
+        let t = std::time::Instant::now();
+        for name in &names {
+            n += c.classify(&format!(r"C:\U\AppData\Local\Temp\{name}")).is_some() as usize;
+        }
+        println!("30 000 dosya (tam yol): {:?}, toplam {n}", t.elapsed());
     }
 }

@@ -15,7 +15,7 @@ export type ColorMode = "folder" | "safety";
 
 export type SafetyLevel = "safe" | "caution" | "keep";
 const LEVEL_LIGHT: Record<SafetyLevel, string> = { safe: "#1a9a55", caution: "#e8a20c", keep: "#d93a44" };
-const LEVEL_DARK: Record<SafetyLevel, string> = { safe: "#25a85f", caution: "#d4960c", keep: "#e0525a" };
+const LEVEL_DARK: Record<SafetyLevel, string> = { safe: "#30b86b", caution: "#d4960c", keep: "#e0525a" };
 
 /** Güvenlik düzeyinin rengi; tanınmayan (null) nötr gri. */
 export function levelColor(level: SafetyLevel | null, dark: boolean): string {
@@ -63,11 +63,27 @@ function parse(hex: string): [number, number, number] {
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 }
 
-/** Renk üzerinde okunur metin için açık/koyu seçimi. */
+/** WCAG göreli parlaklık (sRGB doğrusallaştırılmış). */
+function luminance(hex: string) {
+  const [r, g, b] = parse(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** İki renk arasındaki WCAG kontrast oranı (1–21). */
+export function contrast(a: string, b: string) {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+const INK_DARK = "#141820";
+const INK_LIGHT = "#ffffff";
+
+/** Renk üzerinde okunur metin: koyu ve beyaz metinden kontrastı yüksek olan. */
 export function textOn(hex: string) {
-  const [r, g, b] = parse(hex);
-  const l = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  return l > 0.62 ? "#141820" : "#ffffff";
+  return contrast(INK_DARK, hex) >= contrast(INK_LIGHT, hex) ? INK_DARK : INK_LIGHT;
 }
 
 /**
