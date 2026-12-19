@@ -42,7 +42,12 @@ export function Legend({ mode, data, slots }: { mode: ColorMode; data: VizNode |
     if (rest > 0) items.push({ key: "rest", color: theme.other, label: "Diğer", size: rest, help: "Renk almayan küçük klasörler ve dosyalar" });
   } else {
     const sum: Record<KnownLevel | "unknown", number> = { safe: 0, caution: 0, keep: 0, unknown: 0 };
-    for (const c of kids) sum[c.known?.level ?? "unknown"] += c.size;
+    // Grafikte boyanan en alt kutular: ekrandaki renkli alanla birebir aynı toplam
+    const add = (v: VizNode) => {
+      if (v.children.length === 0) sum[v.known?.level ?? "unknown"] += v.size;
+      else v.children.forEach(add);
+    };
+    kids.forEach(add);
     items = (["safe", "caution", "keep"] as const).map((l) => ({
       key: l,
       color: levelColor(l, dark),

@@ -1,6 +1,6 @@
 # DiskPilot — İlerleme
 
-Son güncelleme: 17.12.2026 18:40 · Şu anki aşama: §9 tamamlandı (Windows Sandbox testi kullanıcı kararıyla ertelendi)
+Son güncelleme: 19.12.2026 · Şu anki aşama: §9 tamamlandı; ek özellik: klasör tanıma ve güvenlik renkleri (`klasor-guvenlik` dalı)
 
 ## Tamamlanan (testle doğrulandı)
 
@@ -40,6 +40,15 @@ Rust çekirdeği — `cargo test --release`: **38 test geçti, 0 başarısız** 
 - **`npm run e2e`:** test ağacını kurar; uygulama açık değilse geliştirme sürümünü kendisi başlatır; sağ tık menüsü ve iki onaylı silme testlerini çalıştırır (`--shots` ile ekran görüntüleri); yalnızca kendi başlattığı süreci kapatır. Son çalıştırma: 18/18 kontrol geçti.
 - **Taşınabilir sürüm:** `npm run portable` → `DiskPilot_1.0.0_x64_portable.zip` (2,2 MB: DiskPilot.exe + BENIOKU.txt). %TEMP% altında açıldı, pencere 4 sn içinde göründü (34 MB), kapatıldı.
 
+- **Klasör tanıma ve güvenlik renkleri (19.12, `klasor-guvenlik` dalı):** kullanıcı isteği: klasörün ne olduğu yazsın, silinebilirliği renkle görünsün, grafik renkleri açıklansın, grafikten sağ tıkla silinebilsin.
+  - `known.rs` + `known_folders.json`: 35 bilinen konum ya da ad kuralı (Windows, Program Files, kişisel klasörler, AppData, shader önbellekleri, Hugging Face/Ollama modelleri, Android AVD/SDK, Gradle, node_modules, pip/npm/Yarn/NuGet/Cargo önbellekleri, Chromium önbellekleri…). Bunlara temizlik kurallarından gelenler eklenir. Düzeyler: yeşil "Güvenle silinir", sarı "Bedeli var, düşün", kırmızı "Silme"; tanınmayanlar gri "Tanınmıyor". En derin eşleşme kazanır; `subtree` olan girdinin içindekiler "içinde" sayılır.
+  - Ağaçta adın yanında rozet (renkli nokta + kısa ad; içindeyse yalnızca nokta). Üzerine gelince "Ne işe yarar / Silinirse" yazar.
+  - Grafikler: "Renk: Klasöre göre / Güvenliğe göre" seçimi (hatırlanır) ve altta renk açıklaması. Klasör modunda hangi renk hangi klasör, güvenlik modunda her düzeyin ekranda boyanan toplamı gösterilir. İpucunda tanınan klasörün açıklaması bulunur.
+  - Grafikte sağ tık: ağaçtakiyle aynı menü. "Bu klasördeki dosyalar" / "Diğer klasörler" için yalnızca "içine gir" çıkar, kök için menü açılmaz. Silme iki onaylı akıştan geçer.
+  - Silme onayı: sarı ve kırmızı klasörlerin açıklaması uyarıların en üstünde. Kırmızılar kırmızı yazıyla gösterilir ve kullanıcı kararıyla uyarıyla silinebilir. Korumalı yollar değişmedi, yine asla silinmez.
+  - **Bu sırada bulunan eski hata:** `.rim` cam sınıfının katmansız `position: relative` kuralı Tailwind'in `fixed`/`absolute` sınıflarını eziyordu. Sağ tık menüsü sayfayı ~230 px kaydırıp pencere genişliğine yayılıyordu, grafik ipucu da grafiğin altında görünmez kalıyordu. Kural `@layer components` içine alındı, iki durum için e2e kontrolü eklendi.
+  - Testler: `known::*` 12, `prepare_warns_for_known_folder_first` (entegrasyon), Vitest `KnownBadge` 3, `Legend` 3, `vizNodeToRow` 3, silme onayı sıralaması 1; e2e'de grafik sağ tık, ipucu konumu, menü konumu ve renk açıklaması kontrolleri. Görsel inceleme: kullanıcı klasörü salt okunur tarandı, açık ve koyu temada 8'er ekran (`docs/screenshots/known/`). Konsol hatası yok.
+
 ## Devam eden
 
 - Yok.
@@ -64,18 +73,18 @@ Rust çekirdeği — `cargo test --release`: **38 test geçti, 0 başarısız** 
 - Kaldırılmış uygulama artıklarında kural sezgiseldir: Windows'un kayıtlarında görünmeyen, kurulum kaydı bırakmayan taşınabilir bir programın ayar klasörü "orta kanıt" olarak listelenebilir. Bu yüzden orta kanıtlılar hiçbir zaman seçili gelmez.
 - Tauri, `com.diskpilot.app` kimliğinin `.app` ile bitmesi için macOS uyarısı veriyor; Windows'u etkilemez.
 
-## Test sonuçları (17.12.2026)
+## Test sonuçları (19.12.2026)
 
 | Paket | Geçen | Başarısız | Not |
 |---|---|---|---|
-| Rust birim (lib) | 24 | 0 | cleanup, duplicates, leftovers (11), safety |
-| Rust entegrasyon (tests/scan_tests.rs) | 14 | 0 | ~10,6 sn |
-| Rust ölçüm (`--ignored`) | perf_delete 2, perf_scan 1 | 0 | sayılar yukarıda |
-| Vitest (format + silme akışı arayüzü) | 10 | 0 | ~2 sn |
+| Rust birim (lib) | 36 | 0 | cleanup, duplicates, known (12), leftovers (11), safety |
+| Rust entegrasyon (tests/scan_tests.rs) | 15 | 0 | ~10,6 sn |
+| Rust ölçüm (`--ignored`) | perf_delete 2, perf_scan 1 | 0 | 17.12 sayıları (bu değişiklikte yeniden ölçülmedi) |
+| Vitest | 20 | 0 | format, silme akışı, rozet, renk açıklaması, grafik menüsü |
 | TypeScript (`tsc --noEmit`) | — | 0 hata | |
-| E2E (`npm run e2e`, gerçek uygulama) | 18 kontrol | 0 | sağ tık menüsü 11 + silme 7 |
-| Kurulum duman testi | kur / aç / güncelle / kaldır | 0 | NSIS 3,57 MB, kullanıcı başına; 17.12'de Terminal panelinden yeniden kuruldu |
-| Taşınabilir zip | aç / kapat | 0 | 2,2 MB |
+| E2E (`npm run e2e`, gerçek uygulama) | 26 kontrol | 0 | sağ tık menüsü + grafik 19, silme 7 |
+| Kurulum duman testi | kur / aç / güncelle / kaldır | 0 | 17.12 (yeni özellik henüz kurulu sürümde değil) |
+| Taşınabilir zip | aç / kapat | 0 | 17.12 |
 
 ## Karar günlüğü
 
@@ -97,3 +106,9 @@ Rust çekirdeği — `cargo test --release`: **38 test geçti, 0 başarısız** 
 - **Kurulum Terminal panelinden:** Claude uygulamasının kabuğu %LOCALAPPDATA% ve %APPDATA% yazımlarını kendi paket klasörüne yönlendiriyor; gerçek kurulum yalnızca sanallaştırılmamış bir kabukta yapılabiliyor.
 - **Artıklarda yaş tek başına güçlü kanıt değil (17.12):** kullanıcı artıkların temizlik sekmesinde silinmesini istedi. Ama kurulum kaydı bırakmayan programların ayarları da uzun süre değişmeden durabilir. Bu yüzden yalnızca "program dosyası silinmiş" kaydı ya da Program Files'ta kaldırıcısız eski klasör seçili gelir; diğerleri kanıtlarıyla listelenir ama kullanıcı seçer.
 - **Taşınabilir zip'teki dosya adı ASCII (BENIOKU.txt):** PowerShell 5.1'in Compress-Archive'ı Türkçe karakterli dosya adını bozuyordu.
+- **Klasör güvenlik düzeyleri (19.12):** kırmızı ("Silme") klasörler engellenmez, uyarıyla silinebilir (kullanıcı kararı: kendi videolarını ya da indirilenlerini silmek isteyebilir). Sistemin korumalı yolları ayrı ve değişmedi.
+- **Tanınmayan klasör gri:** bilmediğimiz klasöre "güvenli" ya da "silme" demek yanıltıcı olur.
+- **Shader önbelleği sarı:** kullanıcı bilmeden silip oyunda 20-30 dk derleme beklemişti.
+- **En derin eşleşme kazanır:** Belgeler içindeki `node_modules` "kişisel dosya" değil, "proje paketleri"dir.
+- **Grafikteki "Bu klasördeki dosyalar" / "Diğer klasörler" üst klasörün sınıfını "içinde" olarak alır:** yoksa DXCache'in kendi dosyaları güvenlik modunda gri görünüyordu.
+- **Renk açıklamasındaki toplamlar ekranda boyanan en alt kutulardan hesaplanır:** ilk düzeyden hesaplanınca Local görünümünde sarı alan 47 GB iken açıklama 23 GB diyordu (görsel incelemede bulundu, teste eklendi).

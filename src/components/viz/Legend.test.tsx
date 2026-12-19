@@ -42,4 +42,21 @@ describe("Legend", () => {
     expect(within(row("Silme")).getByText("2 GB")).toBeInTheDocument();
     expect(within(row("Tanınmıyor")).getByText("1 GB")).toBeInTheDocument();
   });
+
+  it("güvenlik modunda toplam, grafikte boyanan en alt kutulardan hesaplanır", () => {
+    // NVIDIA tanınmıyor ama içindeki DXCache sarı: ekranda sarı görünen alan sayılmalı
+    const nested: VizNode = {
+      ...n(0, "Local", 30 * GB),
+      children: [
+        {
+          ...n(1, "NVIDIA", 25 * GB),
+          children: [n(11, "DXCache", 24 * GB, { id: "shader-cache", level: "caution", inherited: false }), n(12, "Diğer", 1 * GB)],
+        },
+        n(2, "D3DSCache", 5 * GB, { id: "shader-cache", level: "caution", inherited: false }),
+      ],
+    };
+    render(<Legend mode="safety" data={nested} slots={new SlotMap()} />);
+    expect(within(row("Bedeli var, düşün")).getByText("29 GB")).toBeInTheDocument();
+    expect(within(row("Tanınmıyor")).getByText("1 GB")).toBeInTheDocument();
+  });
 });
