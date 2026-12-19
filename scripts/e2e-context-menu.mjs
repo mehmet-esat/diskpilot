@@ -1,7 +1,7 @@
 // Gezgin sağ tık menüsü testi — test ağacında (%TEMP%\DiskPilot-test-e2e). Silme adımında
 // yalnızca 1. onay penceresinin açıldığı doğrulanır, sonra vazgeçilir: hiçbir şey silinmez.
 import { chromium } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
@@ -51,6 +51,11 @@ await row.click({ button: "right" });
 const menu = page.getByRole("menu");
 await menu.waitFor();
 await page.screenshot({ path: "docs/screenshots/e2e/sag-tik-menu.png" });
+const geo = await page.evaluate(() => {
+  const r = document.querySelector("[role=menu]").getBoundingClientRect();
+  return { w: r.width, bottom: r.bottom, scroll: document.querySelector("main").scrollTop, h: innerHeight };
+});
+check(`menü tıklanan yerde açılır, sayfa kaymaz (genişlik ${Math.round(geo.w)}, kaydırma ${geo.scroll})`, geo.w < 400 && geo.scroll === 0 && geo.bottom <= geo.h);
 const labels = await menu.getByRole("menuitem").allInnerTexts();
 console.log("Menü:", labels.join(" | "));
 for (const l of ["Dosya Gezgini'nde aç", "Dosya Gezgini'nde göster", "Bu klasörün içine gir", "Yolu kopyala", "Sil…"]) {
@@ -102,4 +107,48 @@ await menu.getByRole("menuitem", { name: "Sil…" }).click();
 await page.getByText("Silinecekleri gözden geçirin").waitFor();
 check("Sil… iki onaylı akışı başlattı", await page.getByText(join(testRoot, "Belgeler")).first().isVisible());
 await page.getByRole("dialog").getByRole("button", { name: "Vazgeç" }).click();
+
+// Kutu haritasında sağ tık: aynı menü, Sil… iki onaylı akışı başlatır (vazgeçilir, hiçbir şey silinmez)
+const canvas = page.getByRole("img", { name: "Klasör boyutlarının kutu haritası" });
+await canvas.waitFor();
+const box = await canvas.boundingBox();
+const tip = page.getByText("Açmak için tıklayın · sağ tık: menü");
+let spot = null;
+for (let y = box.y + 30; y < box.y + box.height && !spot; y += 40) {
+  for (let x = box.x + 20; x < box.x + box.width; x += 40) {
+    await page.mouse.move(x, y);
+    if (await tip.isVisible().catch(() => false)) {
+      spot = { x, y };
+      break;
+    }
+  }
+}
+check("kutu haritasında bir klasör bulundu", !!spot);
+if (spot) {
+  const t = await page.locator(".glass-float", { hasText: "sağ tık: menü" }).boundingBox();
+  check("ipucu grafiğin üzerinde, farenin yanında", !!t && t.y >= box.y && t.y < box.y + box.height && Math.abs(t.x - spot.x) < 320);
+}
+if (spot) {
+  await page.mouse.click(spot.x, spot.y, { button: "right" });
+  await menu.waitFor();
+  const vizLabels = await menu.getByRole("menuitem").allInnerTexts();
+  console.log("Grafik menüsü:", vizLabels.join(" | "));
+  check('grafik menüsünde "Sil…" var', vizLabels.includes("Sil…"));
+  check('grafik menüsünde "Bu klasörün içine gir" var', vizLabels.includes("Bu klasörün içine gir"));
+  await page.screenshot({ path: "docs/screenshots/e2e/grafik-sag-tik.png" });
+  await menu.getByRole("menuitem", { name: "Sil…" }).click();
+  await page.getByText("Silinecekleri gözden geçirin").waitFor();
+  check("grafikten Sil… iki onaylı akışı başlattı", await page.getByRole("dialog").isVisible());
+  await page.getByRole("dialog").getByRole("button", { name: "Vazgeç" }).click();
+  check("vazgeçildi, Oyunlar yerinde", existsSync(join(testRoot, "Oyunlar")));
+}
+
+// Güvenlik renk modu: lejant düzeyleri gösterir (test ağacı %TEMP% içinde: geçici dosyalar → yeşil)
+await page.getByRole("radio", { name: "Güvenliğe göre" }).click();
+const legend = page.getByRole("list", { name: "Renklerin anlamı" });
+const legendText = await legend.innerText();
+check("lejantta dört düzey var", ["Güvenle silinir", "Bedeli var, düşün", "Silme", "Tanınmıyor"].every((t) => legendText.includes(t)));
+await page.screenshot({ path: "docs/screenshots/e2e/guvenlik-modu.png" });
+await page.getByRole("radio", { name: "Klasöre göre" }).click();
+
 await browser.close().catch(() => {});

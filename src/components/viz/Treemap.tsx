@@ -18,11 +18,14 @@ export function Treemap({
   onOpen,
   slots,
   mode = "folder",
+  onMenu,
 }: {
   data: VizNode | null;
   onOpen: (id: number) => void;
   slots: SlotMap;
   mode?: ColorMode;
+  /** Sağ tık: düğüm ve pencere koordinatları */
+  onMenu?: (n: VizNode, x: number, y: number) => void;
 }) {
   const { wrapRef, canvasRef, size } = useCanvasSize();
   const dark = useIsDark();
@@ -154,7 +157,7 @@ export function Treemap({
         known: knownInfo(hover.data.known),
         hint:
           hover.data.kind === "dir"
-            ? "Açmak için tıklayın"
+            ? "Açmak için tıklayın · sağ tık: menü"
             : hover.data.kind === "files"
               ? "Bu klasörün doğrudan içindeki dosyalar"
               : "Küçük klasörlerin toplamı",
@@ -177,6 +180,15 @@ export function Treemap({
           if (p !== hover) setHover(p);
         }}
         onMouseLeave={() => setHover(null)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          const r = e.currentTarget.getBoundingClientRect();
+          const p = pick(e.clientX - r.left, e.clientY - r.top);
+          if (p && onMenu) {
+            setHover(null);
+            onMenu(p.data, e.clientX, e.clientY);
+          }
+        }}
         onClick={() => {
           if (hover?.data.kind === "dir") onOpen(hover.data.id);
         }}

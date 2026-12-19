@@ -14,7 +14,8 @@ import { ContextMenu, type MenuItem } from "../../components/ContextMenu";
 import { Button, Checkbox, EmptyState } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { formatBytes, formatCount } from "../../lib/format";
-import type { Crumb, DeleteRequestItem, Row } from "../../lib/types";
+import type { Crumb, DeleteRequestItem, Row, VizNode } from "../../lib/types";
+import { vizNodeToRow } from "./vizMenu";
 import { startDelete } from "../../features/DeleteFlow";
 import { toast, useApp } from "../../store";
 import { ScanHeader } from "./ScanHeader";
@@ -29,7 +30,8 @@ export function Explorer() {
   const [crumbs, setCrumbs] = useState<Crumb[]>([]);
   const [showFiles, setShowFiles] = useState(true);
   const [selected, setSelected] = useState<Map<string, Row>>(new Map());
-  const [menu, setMenu] = useState<{ row: Row; x: number; y: number } | null>(null);
+  // Satır menüsü; grafikteki toplu düğümlerde (row yok) yalnızca "içine gir" (enterId)
+  const [menu, setMenu] = useState<{ row?: Row; enterId?: number; x: number; y: number } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
 
   const live = scan.phase === "running" || scan.phase === "paused" || scan.phase === "cancelling";
@@ -100,6 +102,13 @@ export function Explorer() {
     );
   }
   const deleteSelected = () => deleteRows(tops);
+
+  function openVizMenu(n: VizNode, x: number, y: number) {
+    const row = vizNodeToRow(n);
+    if (row) setMenu({ row, x, y });
+    // "Bu klasördeki dosyalar" / "Diğer klasörler": yalnızca o klasöre girilebilir (zaten odaktaysa menü yok)
+    else if (n.kind !== "dir" && n.id !== focus) setMenu({ enterId: n.id, x, y });
+  }
 
   async function reveal(path: string) {
     try {
@@ -223,10 +232,22 @@ export function Explorer() {
             onOpen={setFocus}
             selected={selected}
             onSelectionChange={setSelected}
+            onVizMenu={openVizMenu}
           />
         </section>
       </div>
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.row)} onClose={closeMenu} />}
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={
+            menu.row
+              ? menuItems(menu.row)
+              : [{ label: "Bu klasörün içine gir", icon: <FolderArrowRight20Regular />, onSelect: () => setFocus(menu.enterId ?? focus) }]
+          }
+          onClose={closeMenu}
+        />
+      )}
     </div>
   );
 }

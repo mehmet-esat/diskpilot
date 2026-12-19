@@ -157,8 +157,12 @@
 /* ---------------------------------------------------------------- cam yüzeyler */
 
 /* Kenar parlaması: 1 piksellik degrade çerçeve (maske ile yalnızca kenar boyanır) */
-.rim {
-  position: relative;
+/* Katmanda: `fixed` / `absolute` yardımcı sınıfları (utilities katmanı) bunu ezebilsin.
+   Katmansız olunca sağ tık menüsü ve grafik ipucu sayfa akışına düşüyordu. */
+@layer components {
+  .rim {
+    position: relative;
+  }
 }
 .rim::before {
   content: "";

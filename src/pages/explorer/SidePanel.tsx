@@ -18,6 +18,7 @@ export function SidePanel({
   onOpen,
   selected,
   onSelectionChange,
+  onVizMenu,
 }: {
   focus: number;
   revision: number;
@@ -25,6 +26,7 @@ export function SidePanel({
   onOpen: (id: number) => void;
   selected: Map<string, Row>;
   onSelectionChange: (m: Map<string, Row>) => void;
+  onVizMenu?: (n: VizNode, x: number, y: number) => void;
 }) {
   const [tab, setTab] = useState<Tab>("treemap");
   const [viz, setViz] = useState<VizNode | null>(null);
@@ -76,12 +78,12 @@ export function SidePanel({
       <div className="min-h-0 flex-1">
         {tab === "treemap" && (
           <div className="h-full p-3">
-            <Treemap data={viz} onOpen={onOpen} slots={slots} mode={mode} />
+            <Treemap data={viz} onOpen={onOpen} slots={slots} mode={mode} onMenu={onVizMenu} />
           </div>
         )}
         {tab === "sunburst" && (
           <div className="h-full p-3">
-            <Sunburst data={viz} onOpen={onOpen} slots={slots} mode={mode} />
+            <Sunburst data={viz} onOpen={onOpen} slots={slots} mode={mode} onMenu={onVizMenu} />
           </div>
         )}
         {tab === "largest" && <Largest live={live} files={largest} selected={selected} onSelectionChange={onSelectionChange} />}
