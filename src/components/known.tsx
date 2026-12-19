@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import type { KnownEntry, KnownLevel, KnownRef } from "../lib/types";
-import { OTHER_DARK, OTHER_LIGHT, useIsDark } from "./viz/palette";
+import { levelColor, useIsDark } from "./viz/palette";
+
+export { levelColor };
 import { cx } from "./ui";
 
 export const LEVEL_LABEL: Record<KnownLevel, string> = {
@@ -10,15 +12,6 @@ export const LEVEL_LABEL: Record<KnownLevel, string> = {
   keep: "Silme",
 };
 export const UNKNOWN_LABEL = "Tanınmıyor";
-
-const LEVEL_LIGHT: Record<KnownLevel, string> = { safe: "#1a9a55", caution: "#e8a20c", keep: "#d93a44" };
-const LEVEL_DARK: Record<KnownLevel, string> = { safe: "#25a85f", caution: "#d4960c", keep: "#e0525a" };
-
-/** Güvenlik düzeyinin rengi; tanınmayan (null) nötr gri. */
-export function levelColor(level: KnownLevel | null, dark: boolean): string {
-  if (!level) return dark ? OTHER_DARK : OTHER_LIGHT;
-  return (dark ? LEVEL_DARK : LEVEL_LIGHT)[level];
-}
 
 let cache: Map<string, KnownEntry> | null = null;
 let pending: Promise<Map<string, KnownEntry>> | null = null;

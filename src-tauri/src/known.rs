@@ -183,11 +183,19 @@ impl Classifier {
     /// En derin eşleşme kazanır. Üst klasördeki eşleşme yalnızca `subtree` ise "içinde" olarak geçerlidir;
     /// değilse daha yukarıya bakılmaya devam edilir.
     pub fn classify(&self, path: &str) -> Option<KnownRef> {
-        let segs = segments(path);
+        self.walk(&segments(path), false)
+    }
+
+    /// Klasörün içindekiler (kendi dosyaları, gruplanmış küçük alt klasörler) için sınıf: hep "içinde".
+    pub fn classify_inside(&self, path: &str) -> Option<KnownRef> {
+        self.walk(&segments(path), true)
+    }
+
+    fn walk(&self, segs: &[String], inside: bool) -> Option<KnownRef> {
         for d in (1..=segs.len()).rev() {
             let Some(i) = self.match_at(&segs[..d]) else { continue };
             let e = &self.entries[i];
-            let inherited = d < segs.len();
+            let inherited = inside || d < segs.len();
             if !inherited || e.subtree {
                 return Some(KnownRef { id: e.id.clone(), level: e.level, inherited });
             }
@@ -350,5 +358,26 @@ mod warning_tests {
         assert!(inside.starts_with("Dikkat: Shader (gölgelendirici) önbelleği içinde."), "{inside}");
         assert_eq!(w(r"C:\U\AppData\Local\pip\cache"), None);
         assert_eq!(w(r"D:\bilinmeyen"), None);
+    }
+}
+
+#[cfg(test)]
+mod inside_tests {
+    use super::*;
+
+    #[test]
+    fn classify_inside_marks_contents() {
+        let mut vars = HashMap::new();
+        vars.insert("LOCALAPPDATA".to_string(), r"C:\U\AppData\Local".to_string());
+        vars.insert("USERPROFILE".to_string(), r"C:\U".to_string());
+        let c = Classifier::new(&vars);
+        // Shader klasörünün kendi dosyaları: içinde
+        assert_eq!(
+            c.classify_inside(r"C:\U\AppData\Local\NVIDIA\DXCache"),
+            Some(KnownRef { id: "shader-cache".into(), level: Level::Caution, inherited: true })
+        );
+        // AppData'nın içi alt ağaç değil: tanınmıyor
+        assert_eq!(c.classify_inside(r"C:\U\AppData\Local"), None);
+        assert_eq!(c.classify_inside(r"D:\bilinmeyen"), None);
     }
 }

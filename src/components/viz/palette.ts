@@ -10,6 +10,19 @@ export const SERIES_DARK = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b
 export const OTHER_LIGHT = "#a3aab8";
 export const OTHER_DARK = "#5d6472";
 
+/** Grafik renklendirme: ilk düzey klasöre göre ya da güvenlik düzeyine göre. */
+export type ColorMode = "folder" | "safety";
+
+export type SafetyLevel = "safe" | "caution" | "keep";
+const LEVEL_LIGHT: Record<SafetyLevel, string> = { safe: "#1a9a55", caution: "#e8a20c", keep: "#d93a44" };
+const LEVEL_DARK: Record<SafetyLevel, string> = { safe: "#25a85f", caution: "#d4960c", keep: "#e0525a" };
+
+/** Güvenlik düzeyinin rengi; tanınmayan (null) nötr gri. */
+export function levelColor(level: SafetyLevel | null, dark: boolean): string {
+  if (!level) return dark ? OTHER_DARK : OTHER_LIGHT;
+  return (dark ? LEVEL_DARK : LEVEL_LIGHT)[level];
+}
+
 export interface VizTheme {
   dark: boolean;
   series: string[];

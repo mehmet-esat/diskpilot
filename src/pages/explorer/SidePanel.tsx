@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Open20Regular } from "@fluentui/react-icons";
 import { Treemap } from "../../components/viz/Treemap";
 import { Sunburst } from "../../components/viz/Sunburst";
-import { SlotMap } from "../../components/viz/palette";
+import { SlotMap, type ColorMode } from "../../components/viz/palette";
+import { Legend } from "../../components/viz/Legend";
 import { Checkbox, IconButton, Segmented, SizeBar, Spinner } from "../../components/ui";
 import { api } from "../../lib/api";
 import { formatBytes, formatCount, formatDate, formatPercent, parentPath } from "../../lib/format";
@@ -31,6 +32,12 @@ export function SidePanel({
   const [types, setTypes] = useState<ExtStat[] | null>(null);
   const [tick, setTick] = useState(0);
   const slots = useRef(new SlotMap()).current;
+  const [mode, setModeState] = useState<ColorMode>(() => (localStorage.getItem("dp.vizColor") === "safety" ? "safety" : "folder"));
+  const setMode = (m: ColorMode) => {
+    setModeState(m);
+    localStorage.setItem("dp.vizColor", m);
+  };
+  const chart = tab === "treemap" || tab === "sunburst";
 
   useEffect(() => {
     if (!live) return;
@@ -69,17 +76,34 @@ export function SidePanel({
       <div className="min-h-0 flex-1">
         {tab === "treemap" && (
           <div className="h-full p-3">
-            <Treemap data={viz} onOpen={onOpen} slots={slots} />
+            <Treemap data={viz} onOpen={onOpen} slots={slots} mode={mode} />
           </div>
         )}
         {tab === "sunburst" && (
           <div className="h-full p-3">
-            <Sunburst data={viz} onOpen={onOpen} slots={slots} />
+            <Sunburst data={viz} onOpen={onOpen} slots={slots} mode={mode} />
           </div>
         )}
         {tab === "largest" && <Largest live={live} files={largest} selected={selected} onSelectionChange={onSelectionChange} />}
         {tab === "types" && <Types live={live} types={types} />}
       </div>
+      {chart && (
+        <div className="shrink-0 space-y-2 border-t border-line px-3 py-2.5">
+          <div className="flex items-center gap-2">
+            <span className="text-[12px] font-semibold text-ink-2">Renk</span>
+            <Segmented<ColorMode>
+              label="Grafik rengi"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "folder", label: "Klasöre göre" },
+                { value: "safety", label: "Güvenliğe göre" },
+              ]}
+            />
+          </div>
+          <Legend mode={mode} data={viz} slots={slots} />
+        </div>
+      )}
     </div>
   );
 }

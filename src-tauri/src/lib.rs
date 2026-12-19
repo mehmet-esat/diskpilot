@@ -439,6 +439,7 @@ fn viz(nodes: &[Node], idx: u32, path: &str, depth: u32, max_children: usize) ->
             let child_path = platform::join(path, &nodes[c as usize].name);
             children.push(viz(nodes, c, &child_path, depth - 1, max_children));
         }
+        let inside = known::Classifier::global().classify_inside(path);
         let aggregate = |name: &str, size: u64, kind: &'static str| VizNode {
             id: idx,
             name: name.into(),
@@ -446,7 +447,7 @@ fn viz(nodes: &[Node], idx: u32, path: &str, depth: u32, max_children: usize) ->
             size,
             kind,
             flags: 0,
-            known: None,
+            known: inside.clone(),
             children: vec![],
         };
         if rest > 0 {

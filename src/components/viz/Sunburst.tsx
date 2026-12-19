@@ -3,8 +3,9 @@ import { hierarchy, partition, type HierarchyRectangularNode } from "d3-hierarch
 import type { VizNode } from "../../lib/types";
 import { formatBytes } from "../../lib/format";
 import { fitText, useCanvasSize, VIZ_FONT } from "./useCanvas";
-import { mix, SlotMap, useIsDark, vizTheme } from "./palette";
+import { levelColor, mix, SlotMap, type ColorMode, useIsDark, vizTheme } from "./palette";
 import { VizTooltip, type HoverInfo } from "./VizTooltip";
+import { LEVEL_LABEL, useKnownCatalog } from "../known";
 
 type N = HierarchyRectangularNode<VizNode>;
 
@@ -12,10 +13,21 @@ type N = HierarchyRectangularNode<VizNode>;
  * Halka grafik: merkez = açık klasör, her halka bir alt seviye, açı = boyut.
  * Dış halkalar aynı rengin açık tonlarıdır.
  */
-export function Sunburst({ data, onOpen, slots }: { data: VizNode | null; onOpen: (id: number) => void; slots: SlotMap }) {
+export function Sunburst({
+  data,
+  onOpen,
+  slots,
+  mode = "folder",
+}: {
+  data: VizNode | null;
+  onOpen: (id: number) => void;
+  slots: SlotMap;
+  mode?: ColorMode;
+}) {
   const { wrapRef, canvasRef, size } = useCanvasSize();
   const dark = useIsDark();
   const theme = vizTheme(dark);
+  const catalog = useKnownCatalog();
   const [hover, setHover] = useState<N | null>(null);
   const [mouse, setMouse] = useState({ x: 0, y: 0 });
   const geo = useRef({ cx: 0, cy: 0, r0: 0, ring: 0 });
@@ -32,6 +44,10 @@ export function Sunburst({ data, onOpen, slots }: { data: VizNode | null; onOpen
   }, [data, slots]);
 
   const colorOf = (n: N): string => {
+    if (mode === "safety") {
+      const base = levelColor(n.data.known?.level ?? null, dark);
+      return n.depth <= 1 ? base : mix(base, theme.surface, Math.min(0.5, (n.depth - 1) * (dark ? 0.18 : 0.22)));
+    }
     let top: N = n;
     while (top.depth > 1 && top.parent) top = top.parent;
     const slot = top.data.kind === "dir" ? slots.slot(top.data.id) : -1;
@@ -98,7 +114,7 @@ export function Sunburst({ data, onOpen, slots }: { data: VizNode | null; onOpen
     ctx.fillText(fitText(ctx, layout.data.name, r0 * 1.7), cx, cy + 18);
     ctx.textAlign = "start";
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, size, dark, hover]);
+  }, [layout, size, dark, hover, mode]);
 
   function pick(x: number, y: number): N | null {
     if (!layout) return null;
@@ -116,6 +132,12 @@ export function Sunburst({ data, onOpen, slots }: { data: VizNode | null; onOpen
     return null;
   }
 
+  const knownInfo = (k: VizNode["known"]): HoverInfo["known"] => {
+    const e = k ? catalog.get(k.id) : undefined;
+    if (!k || !e) return undefined;
+    return { title: k.inherited ? `${e.title} içinde` : e.title, label: LEVEL_LABEL[k.level], ifDeleted: e.ifDeleted, color: levelColor(k.level, dark) };
+  };
+
   const total = layout?.value ?? 0;
   const info: HoverInfo | null = hover
     ? {
@@ -125,6 +147,7 @@ export function Sunburst({ data, onOpen, slots }: { data: VizNode | null; onOpen
         size: hover.value ?? 0,
         pct: total ? ((hover.value ?? 0) * 100) / total : 0,
         color: colorOf(hover),
+        known: knownInfo(hover.data.known),
         hint: hover.data.kind === "dir" ? "Açmak için tıklayın" : hover.data.kind === "files" ? "Klasörün kendi dosyaları" : "Küçük klasörlerin toplamı",
       }
     : null;
