@@ -78,4 +78,22 @@ describe("iki onaylı silme akışı", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Vazgeç" }));
     expect(calls).toEqual(["cancel"]);
   });
+
+  it("silinmemesi önerilen öğe uyarı listesinin en üstünde ve kırmızı", async () => {
+    render(<DeleteFlowHost />);
+    act(() =>
+      openDeleteFlow({
+        ...summary,
+        token: "t3",
+        items: [
+          { ...summary.items[0], warnings: ["Dikkat: Shader önbelleği. Oyunlar yeniden derler."] },
+          { ...summary.items[1], path: "C:\\U\\Documents", warnings: ["Silinmemesi önerilir: Kişisel dosyalar. Geri gelmez."] },
+        ],
+      }),
+    );
+    const keep = await screen.findByText(/Silinmemesi önerilir: Kişisel dosyalar/);
+    const items = screen.getAllByRole("listitem").filter((li) => /Dikkat:|Silinmemesi/.test(li.textContent ?? ""));
+    expect(items[0].textContent).toContain("Silinmemesi önerilir");
+    expect(keep.className).toContain("text-danger");
+  });
 });

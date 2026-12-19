@@ -50,6 +50,25 @@ export interface Row {
   hardlinkElsewhere: number;
   link: boolean;
   cloud: boolean;
+  known: KnownRef | null;
+}
+
+export type KnownLevel = "safe" | "caution" | "keep";
+
+/** Tanınan klasör: kataloğa kimlikle bağlanır. `inherited` = tanınan klasörün içinde. */
+export interface KnownRef {
+  id: string;
+  level: KnownLevel;
+  inherited: boolean;
+}
+
+export interface KnownEntry {
+  id: string;
+  level: KnownLevel;
+  title: string;
+  what: string;
+  ifDeleted: string;
+  subtree: boolean;
 }
 
 export interface Crumb {
@@ -102,8 +121,12 @@ export interface ScanSummary {
 export interface VizNode {
   id: number;
   name: string;
+  /** "files" ve "other" düğümlerinde üst klasörün yolu */
+  path: string;
   size: number;
   kind: "dir" | "other" | "files";
+  flags: number;
+  known: KnownRef | null;
   children: VizNode[];
 }
 

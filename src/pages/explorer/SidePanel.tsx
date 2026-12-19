@@ -139,6 +139,7 @@ function Largest({
                     hardlinkElsewhere: 0,
                     link: false,
                     cloud: false,
+                    known: null,
                   });
                 else m.delete(f.path);
                 onSelectionChange(m);

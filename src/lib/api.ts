@@ -13,6 +13,7 @@ import type {
   ExtStat,
   FilePage,
   HistoryEntry,
+  KnownEntry,
   LargeFile,
   NodeDetail,
   Row,
@@ -45,6 +46,7 @@ export const api = {
   getViz: (id: number, depth: number) => invoke<VizNode>("get_viz", { id, depth }),
   largestFiles: (limit: number) => invoke<LargeFile[]>("largest_files", { limit }),
   extStats: () => invoke<ExtStat[]>("ext_stats"),
+  knownCatalog: () => invoke<KnownEntry[]>("known_catalog"),
 
   prepareDelete: (items: DeleteRequestItem[], mode: DeleteMode) =>
     invoke<DeleteSummary>("prepare_delete", { items, mode }),

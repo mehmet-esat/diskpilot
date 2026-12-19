@@ -12,6 +12,7 @@ import {
   LockClosed16Regular,
 } from "@fluentui/react-icons";
 import { Checkbox, cx, SizeBar, Spinner } from "../../components/ui";
+import { KnownBadge } from "../../components/known";
 import { api, type SortKey } from "../../lib/api";
 import { formatBytes, formatCount, formatDate, formatPercent } from "../../lib/format";
 import { NodeFlags, type Row } from "../../lib/types";
@@ -355,6 +356,7 @@ const TreeRow = memo(function TreeRow({
         <span className="truncate" title={r.path}>
           {r.name}
         </span>
+        <KnownBadge known={r.known} />
         {r.link && (
           <span title="Bağlantı (junction veya sembolik bağlantı). Hedefi izlenmez ve burada sayılmaz." className="shrink-0 text-ink-3">
             <Link16Regular />

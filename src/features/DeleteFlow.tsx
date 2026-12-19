@@ -81,6 +81,9 @@ export const categoryLabel = (c: string | null | undefined) => (c ? CATEGORY_LAB
 
 const LIST_LIMIT = 300;
 
+/** Arka uçtaki `known_warning` ile aynı önek: kırmızı (silinmemesi önerilen) klasör. */
+const isKeepWarning = (t: string) => t.startsWith("Silinmemesi önerilir");
+
 export function DeleteFlowHost() {
   const st = useFlow();
   const bumpRevision = useApp((s) => s.bumpRevision);
@@ -104,7 +107,12 @@ export function DeleteFlowHost() {
     return [...m.entries()].sort((a, b) => b[1].size - a[1].size);
   }, [s]);
 
-  const warnings = useMemo(() => (s?.items ?? []).filter((i) => i.warnings.length > 0), [s]);
+  // "Silinmemesi önerilir" uyarısı taşıyanlar en üstte
+  const warnings = useMemo(() => {
+    const list = (s?.items ?? []).filter((i) => i.warnings.length > 0);
+    const keep = (i: { warnings: string[] }) => (i.warnings.some(isKeepWarning) ? 0 : 1);
+    return list.sort((a, b) => keep(a) - keep(b));
+  }, [s]);
 
   function close() {
     if (st.step === "running") return;
@@ -199,7 +207,13 @@ export function DeleteFlowHost() {
               {warnings.slice(0, 6).map((w) => (
                 <li key={w.path}>
                   <span className="font-medium">{middleEllipsis(w.path, 60)}</span>
-                  <span className="text-ink-2"> — {w.warnings.join(" ")}</span>
+                  {" — "}
+                  {w.warnings.map((t, i) => (
+                    <span key={i} className={isKeepWarning(t) ? "font-medium text-danger" : "text-ink-2"}>
+                      {i > 0 && " "}
+                      {t}
+                    </span>
+                  ))}
                 </li>
               ))}
               {warnings.length > 6 && <li className="text-ink-2">ve {warnings.length - 6} öğe daha</li>}

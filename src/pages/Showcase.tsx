@@ -12,27 +12,27 @@ import type { VizNode } from "../lib/types";
  * Bileşen vitrini (plan §4.1) — yalnızca geliştirme modunda, `?showcase` ile açılır; üretim paketinde erişilemez.
  * Buradaki örnek sayılar yalnızca bileşenlerin görünümünü incelemek içindir, uygulama verisi değildir.
  */
-const sample: VizNode = {
-  id: 0,
-  name: "Örnek kök",
-  size: 1000,
-  kind: "dir",
-  children: [
-    { id: 1, name: "Oyunlar", size: 420, kind: "dir", children: [
-      { id: 11, name: "Oyun A", size: 300, kind: "dir", children: [] },
-      { id: 12, name: "Oyun B", size: 120, kind: "dir", children: [] },
-    ] },
-    { id: 2, name: "Videolar", size: 260, kind: "dir", children: [] },
-    { id: 3, name: "Projeler", size: 140, kind: "dir", children: [
-      { id: 31, name: "node_modules", size: 90, kind: "dir", children: [] },
-      { id: 3, name: "Bu klasördeki dosyalar", size: 50, kind: "files", children: [] },
-    ] },
-    { id: 4, name: "Belgeler", size: 70, kind: "dir", children: [] },
-    { id: 5, name: "İndirilenler", size: 50, kind: "dir", children: [] },
-    { id: 0, name: "Diğer klasörler", size: 40, kind: "other", children: [] },
-    { id: 0, name: "Bu klasördeki dosyalar", size: 20, kind: "files", children: [] },
-  ],
-};
+const n = (
+  id: number,
+  name: string,
+  size: number,
+  kind: VizNode["kind"],
+  children: VizNode[] = [],
+  known: VizNode["known"] = null,
+): VizNode => ({ id, name, path: `C:\\Örnek\\${name}`, size, kind, flags: 0, known, children });
+
+const sample: VizNode = n(0, "Örnek kök", 1000, "dir", [
+  n(1, "Oyunlar", 420, "dir", [n(11, "Oyun A", 300, "dir"), n(12, "Oyun B", 120, "dir")]),
+  n(2, "Videolar", 260, "dir", [], { id: "personal", level: "keep", inherited: false }),
+  n(3, "Projeler", 140, "dir", [
+    n(31, "node_modules", 90, "dir", [], { id: "node-modules", level: "caution", inherited: false }),
+    n(3, "Bu klasördeki dosyalar", 50, "files"),
+  ]),
+  n(4, "Belgeler", 70, "dir", [], { id: "personal", level: "keep", inherited: false }),
+  n(5, "npm-cache", 50, "dir", [], { id: "npm-cache", level: "safe", inherited: false }),
+  n(0, "Diğer klasörler", 40, "other"),
+  n(0, "Bu klasördeki dosyalar", 20, "files"),
+]);
 
 export function Showcase() {
   const [c1, setC1] = useState(true);
