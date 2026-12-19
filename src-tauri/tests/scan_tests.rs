@@ -393,3 +393,20 @@ fn locked_file_reports_failure_without_crash() {
     assert!(res.failures[0].reason.contains("kullanımda"), "{:?}", res.failures);
     assert!(p.exists());
 }
+
+#[test]
+fn prepare_warns_for_known_folder_first() {
+    let d = tmp();
+    let r = d.path();
+    write(&r.join(r"proje\node_modules\paket\index.js"), 10);
+    write(&r.join(r"proje\kod.js"), 10);
+    let f = flow(r);
+    let s = f
+        .prepare(vec![item(&r.join(r"proje\node_modules")), item(&r.join(r"proje\kod.js"))], DeleteMode::Permanent)
+        .unwrap();
+    let nm = s.items.iter().find(|i| i.path.ends_with("node_modules")).unwrap();
+    assert!(nm.warnings[0].starts_with("Dikkat: Proje paketleri (node_modules)."), "{:?}", nm.warnings);
+    // Hiçbir şey silinmedi
+    f.cancel(&s.token);
+    assert!(r.join(r"proje\node_modules\paket\index.js").exists());
+}

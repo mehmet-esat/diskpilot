@@ -328,6 +328,10 @@ fn plan_one(
         if attrs & platform::ATTR_SYSTEM != 0 {
             warnings.push("Sistem özniteliği taşıyor.".into());
         }
+        // Tanınan klasörün açıklaması en üstte: kullanıcı neyi sildiğini önce görsün
+        if let Some(w) = crate::known::known_warning(&display) {
+            warnings.insert(0, w);
+        }
         Ok(PlannedItem {
             path: display,
             is_dir,

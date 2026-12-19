@@ -310,3 +310,45 @@ mod tests {
         }
     }
 }
+
+/// Silme onayında gösterilecek uyarı; güvenli ve tanınmayan klasörlerde `None`.
+pub fn known_warning(path: &str) -> Option<String> {
+    warning_for(Classifier::global(), path)
+}
+
+fn warning_for(c: &Classifier, path: &str) -> Option<String> {
+    let k = c.classify(path)?;
+    let e = c.entry(&k.id)?;
+    let title = if k.inherited { format!("{} içinde", e.title) } else { e.title.clone() };
+    match k.level {
+        Level::Safe => None,
+        Level::Caution => Some(format!("Dikkat: {title}. {}", e.if_deleted)),
+        Level::Keep => Some(format!("Silinmemesi önerilir: {title}. {}", e.if_deleted)),
+    }
+}
+
+#[cfg(test)]
+mod warning_tests {
+    use super::*;
+
+    fn w(path: &str) -> Option<String> {
+        let mut vars = HashMap::new();
+        vars.insert("LOCALAPPDATA".to_string(), r"C:\U\AppData\Local".to_string());
+        vars.insert("USERPROFILE".to_string(), r"C:\U".to_string());
+        warning_for(&Classifier::new(&vars), path)
+    }
+
+    #[test]
+    fn known_warning_texts() {
+        let keep = w(r"C:\U\Documents").unwrap();
+        assert!(keep.starts_with("Silinmemesi önerilir: Kişisel dosyalar."), "{keep}");
+        assert!(keep.contains("Geri gelmez"), "{keep}");
+        let caution = w(r"C:\U\AppData\Local\NVIDIA\DXCache").unwrap();
+        assert!(caution.starts_with("Dikkat: Shader (gölgelendirici) önbelleği."), "{caution}");
+        assert!(caution.contains("10-30 dakika"), "{caution}");
+        let inside = w(r"C:\U\AppData\Local\NVIDIA\DXCache\x.bin").unwrap();
+        assert!(inside.starts_with("Dikkat: Shader (gölgelendirici) önbelleği içinde."), "{inside}");
+        assert_eq!(w(r"C:\U\AppData\Local\pip\cache"), None);
+        assert_eq!(w(r"D:\bilinmeyen"), None);
+    }
+}

@@ -61,6 +61,7 @@ struct Row {
     hardlink_elsewhere: u64,
     link: bool,
     cloud: bool,
+    known: Option<known::KnownRef>,
 }
 
 fn pct(a: u64, b: u64) -> f64 {
@@ -69,11 +70,13 @@ fn pct(a: u64, b: u64) -> f64 {
 
 fn dir_row(nodes: &[Node], idx: u32, parent_total: u64, root_total: u64) -> Row {
     let n = &nodes[idx as usize];
+    let path = platform::display_path(&scan::node_path(nodes, idx));
     Row {
         kind: "dir",
         id: idx,
         name: n.name.to_string(),
-        path: platform::display_path(&scan::node_path(nodes, idx)),
+        known: known::Classifier::global().classify(&path),
+        path,
         size: n.total_size,
         files: n.total_files,
         dirs: n.total_dirs,
@@ -369,11 +372,14 @@ fn get_children(
             let nodes = tree.nodes.read();
             (nodes[id as usize].total_size, nodes[0].total_size, platform::display_path(&scan::node_path(&nodes, id)))
         };
+        let classifier = known::Classifier::global();
         for f in scan::list_files(&tree, id) {
+            let path = platform::join(&parent_path, &f.name);
             rows.push(Row {
                 kind: "file",
                 id,
-                path: platform::join(&parent_path, &f.name),
+                known: classifier.classify(&path),
+                path,
                 name: f.name,
                 size: f.size,
                 files: 1,
@@ -408,12 +414,16 @@ fn get_children(
 struct VizNode {
     id: u32,
     name: String,
+    /// "files" ve "other" düğümlerinde üst klasörün yolu
+    path: String,
     size: u64,
     kind: &'static str,
+    flags: u16,
+    known: Option<known::KnownRef>,
     children: Vec<VizNode>,
 }
 
-fn viz(nodes: &[Node], idx: u32, depth: u32, max_children: usize) -> VizNode {
+fn viz(nodes: &[Node], idx: u32, path: &str, depth: u32, max_children: usize) -> VizNode {
     let n = &nodes[idx as usize];
     let mut children = Vec::new();
     if depth > 0 {
@@ -426,20 +436,34 @@ fn viz(nodes: &[Node], idx: u32, depth: u32, max_children: usize) -> VizNode {
         kids.sort_by(|a, b| nodes[*b as usize].total_size.cmp(&nodes[*a as usize].total_size));
         let rest: u64 = kids.iter().skip(max_children).map(|&c| nodes[c as usize].total_size).sum();
         for &c in kids.iter().take(max_children) {
-            children.push(viz(nodes, c, depth - 1, max_children));
+            let child_path = platform::join(path, &nodes[c as usize].name);
+            children.push(viz(nodes, c, &child_path, depth - 1, max_children));
         }
+        let aggregate = |name: &str, size: u64, kind: &'static str| VizNode {
+            id: idx,
+            name: name.into(),
+            path: path.to_string(),
+            size,
+            kind,
+            flags: 0,
+            known: None,
+            children: vec![],
+        };
         if rest > 0 {
-            children.push(VizNode { id: idx, name: "Diğer klasörler".into(), size: rest, kind: "other", children: vec![] });
+            children.push(aggregate("Diğer klasörler", rest, "other"));
         }
         if n.own_size > 0 {
-            children.push(VizNode { id: idx, name: "Bu klasördeki dosyalar".into(), size: n.own_size, kind: "files", children: vec![] });
+            children.push(aggregate("Bu klasördeki dosyalar", n.own_size, "files"));
         }
     }
     VizNode {
         id: idx,
         name: if idx == 0 { platform::display_path(&n.name) } else { n.name.to_string() },
+        path: path.to_string(),
         size: n.total_size,
         kind: "dir",
+        flags: n.flags,
+        known: known::Classifier::global().classify(path),
         children,
     }
 }
@@ -451,7 +475,13 @@ fn get_viz(state: State<'_, AppState>, id: u32, depth: u32) -> Result<VizNode, S
     if id as usize >= nodes.len() {
         return Err("Öğe bulunamadı.".into());
     }
-    Ok(viz(&nodes, id, depth.clamp(1, 4), 48))
+    let path = platform::display_path(&scan::node_path(&nodes, id));
+    Ok(viz(&nodes, id, &path, depth.clamp(1, 4), 48))
+}
+
+#[tauri::command]
+fn known_catalog() -> Vec<known::Entry> {
+    known::Classifier::global().catalog()
 }
 
 #[derive(Serialize)]
@@ -820,6 +850,7 @@ pub fn run() {
             get_node,
             get_children,
             get_viz,
+            known_catalog,
             largest_files,
             ext_stats,
             prepare_delete,
