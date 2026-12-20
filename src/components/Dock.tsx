@@ -11,8 +11,6 @@ import {
   History24Regular,
   Home24Filled,
   Home24Regular,
-  Settings24Filled,
-  Settings24Regular,
 } from "@fluentui/react-icons";
 import { useApp, type Page } from "../store";
 import { cx, Spinner } from "./ui";
@@ -25,12 +23,12 @@ const items: { page: Page; label: string; icon: ReactNode; active: ReactNode }[]
   { page: "history", label: "Silme geçmişi", icon: <History24Regular />, active: <History24Filled /> },
 ];
 
-export function Sidebar() {
+export function Dock() {
   const page = useApp((s) => s.page);
   const setPage = useApp((s) => s.setPage);
   const scanPhase = useApp((s) => s.scan.phase);
 
-  const link = (it: (typeof items)[number] | { page: Page; label: string; icon: ReactNode; active: ReactNode }) => {
+  const link = (it: (typeof items)[number]) => {
     const on = page === it.page;
     return (
       <button
@@ -38,22 +36,22 @@ export function Sidebar() {
         onClick={() => setPage(it.page)}
         aria-current={on ? "page" : undefined}
         className={cx(
-          "relative flex h-10 w-full items-center gap-3 rounded-full px-3.5 text-left text-sm transition-colors",
-          on ? "font-semibold text-ink" : "text-ink-2 hover:bg-hover hover:text-ink",
+          "relative flex h-11 items-center gap-2 rounded-[16px] px-4 text-sm transition-colors",
+          on ? "font-semibold text-app" : "text-ink-2 hover:bg-hover hover:text-ink",
         )}
       >
-        {/* Seçili sayfayı taşıyan cam kabarcık: sayfalar arasında yaylanarak akar */}
+        {/* Alt çubukta seçili sayfayı izleyen zemin. */}
         {on && (
           <motion.span
             layoutId="dp-nav-bubble"
-            className="glass-bubble absolute inset-0 rounded-full"
+            className="absolute inset-0 rounded-[16px] bg-ink"
             transition={{ type: "spring", stiffness: 420, damping: 32, mass: 0.9 }}
           />
         )}
-        <span className={cx("relative text-[20px] leading-none", on && "text-accent")}>{on ? it.active : it.icon}</span>
+        <span className="relative text-[20px] leading-none">{on ? it.active : it.icon}</span>
         <span className="relative flex-1 truncate">{it.label}</span>
         {it.page === "explorer" && (scanPhase === "running" || scanPhase === "paused") && (
-          <span className="relative text-accent" title={scanPhase === "paused" ? "Tarama duraklatıldı" : "Tarama sürüyor"}>
+          <span className="relative" title={scanPhase === "paused" ? "Tarama duraklatıldı" : "Tarama sürüyor"}>
             {scanPhase === "paused" ? <span className="block h-2 w-2 rounded-full bg-warn" /> : <Spinner size={14} />}
           </span>
         )}
@@ -62,10 +60,8 @@ export function Sidebar() {
   };
 
   return (
-    <nav aria-label="Ana gezinme" className="glass-pane rim flex w-[228px] shrink-0 flex-col gap-1 rounded-2xl p-2.5">
+    <nav aria-label="Ana gezinme" className="mx-auto my-[clamp(12px,2.5vh,30px)] flex shrink-0 gap-1 rounded-[22px] border border-line bg-pane p-1.5 shadow-[var(--shadow-pane)]">
       {items.map(link)}
-      <div className="flex-1" />
-      {link({ page: "settings", label: "Ayarlar", icon: <Settings24Regular />, active: <Settings24Filled /> })}
     </nav>
   );
 }

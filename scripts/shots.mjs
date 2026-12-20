@@ -43,6 +43,25 @@ for (const theme of themes) {
   // Test ağacını tara
   await page.evaluate(async (p) => (await import("/src/lib/scanController.ts")).beginScan(p), testRoot);
   await page.getByText(/sürdü/).waitFor();
+  await page.getByRole("region", { name: "Alan dağılımı" }).waitFor();
+  await shot("03-akis");
+  await page.keyboard.press("Control+k");
+  const input = page.getByRole("combobox", { name: "Komut veya klasör ara" });
+  await input.fill("300 mb");
+  await page.getByRole("option", { name: /Oyunlar/ }).waitFor();
+  await shot("03-komutlar");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await page.getByRole("region", { name: "Alan dağılımı" }).getByRole("button", { name: /Oyun A/ }).waitFor();
+  await nav("Sürücüler");
+  await page.getByRole("button", { name: /Akış’ı aç/ }).click();
+  await page.getByRole("region", { name: "Alan dağılımı" }).getByRole("button", { name: /Oyunlar/ }).waitFor();
+  const original = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  await page.setViewportSize({ width: 1000, height: 660 });
+  await shot("akis-kucuk");
+  await page.setViewportSize(original);
+  await page.getByRole("radio", { name: "Ayrıntılar", exact: true }).click();
   await shot("03-gezgin-kutu-haritasi");
   await page.getByRole("radio", { name: "Halka" }).click();
   await shot("04-gezgin-halka");
@@ -66,6 +85,8 @@ for (const theme of themes) {
   await page.getByRole("button", { name: "Devam et" }).click();
   await page.getByText("Son onay").waitFor();
   await page.getByRole("checkbox", { name: "Geri alınamayacağını anlıyorum" }).check({ force: true });
+  await page.keyboard.press("Control+k");
+  if (await page.getByRole("combobox").count()) throw new Error("Onay üzerinde komut açıldı");
   await shot("10-silme-son-onay");
   await page.getByRole("button", { name: "Vazgeç" }).click();
   await page.locator("[role=row]", { hasText: "Silinecek" }).first().getByRole("checkbox").uncheck({ force: true });
@@ -74,9 +95,26 @@ for (const theme of themes) {
   await shot("11-temizlik-bos");
   await page.getByRole("button", { name: "Taramayı başlat" }).click();
   await page.getByRole("button", { name: "Yeniden tara" }).waitFor({ timeout: 180_000 });
+  if (await page.getByRole("checkbox", { name: /Kutusu’nu boşalt/ }).isChecked()) throw new Error("Kutu varsayılan seçildi");
   await shot("12-temizlik-sonuc");
+  await page.setViewportSize({ width: 1000, height: 660 });
+  await shot("12-temizlik-kucuk");
+  await page.setViewportSize(original);
   await page.getByRole("button", { name: "Ayrıntıları göster" }).first().click();
   await shot("13-temizlik-ayrinti");
+  await nav("Sürücüler");
+  await page.getByText("Son taramada bulunan alan").waitFor();
+  await shot("01-ozet");
+  await page.setViewportSize({ width: 1000, height: 660 });
+  await shot("01-ozet-kucuk");
+  await page.setViewportSize(original);
+  await page.getByRole("button", { name: /Oyunlar/ }).first().click();
+  await page.getByRole("region", { name: "Alan dağılımı" }).getByRole("button", { name: /Oyun A/ }).waitFor();
+  await page.keyboard.press("Control+k");
+  await input.fill("silme gecmisi");
+  await page.getByRole("option", { name: "Silme geçmişi" }).waitFor();
+  await page.keyboard.press("Escape");
+  await input.waitFor({ state: "hidden" });
 
   await nav("Yinelenen dosyalar");
   await shot("14-yinelenen-bos");
@@ -88,10 +126,12 @@ for (const theme of themes) {
   await shot("15-yinelenen-sonuc");
 
   await nav("Silme geçmişi");
+  await page.locator("main section").or(page.getByText("Henüz bir şey silinmedi")).first().waitFor();
   await shot("16-gecmis");
   await nav("Ayarlar");
   await shot("17-ayarlar");
 }
 
+if (errors.length) process.exitCode = 1;
 console.log(errors.length ? `KONSOL HATALARI:\n${errors.join("\n")}` : "Konsol hatası yok.");
 await browser.close().catch(() => {});

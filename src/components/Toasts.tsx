@@ -19,7 +19,7 @@ const icon = {
 export function Toasts() {
   const { toasts, dismiss } = useToasts();
   return (
-    <div className="pointer-events-none fixed right-5 bottom-5 z-[60] flex w-[380px] flex-col gap-2" aria-live="polite">
+    <div className="pointer-events-none fixed right-5 bottom-24 z-[60] flex w-[380px] flex-col gap-2" aria-live="polite">
       <AnimatePresence initial={false}>
         {toasts.map((t) => (
           <motion.div

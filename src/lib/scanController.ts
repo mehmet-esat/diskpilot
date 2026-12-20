@@ -1,5 +1,15 @@
+import { open } from "@tauri-apps/plugin-dialog";
 import { api, errorText, events } from "./api";
 import { toast, useApp } from "../store";
+
+export async function pickFolder() {
+  try {
+    const dir = await open({ directory: true, multiple: false, title: "Taranacak klasörü seçin" });
+    if (typeof dir === "string") await beginScan(dir);
+  } catch (e) {
+    toast({ kind: "error", title: "Klasör seçilemedi", detail: errorText(e) });
+  }
+}
 
 /** Taramayı başlatır ve Depolama gezginine geçer. */
 export async function beginScan(path: string) {
@@ -7,7 +17,7 @@ export async function beginScan(path: string) {
   try {
     const r = await api.startScan(path);
     st.patchScan({ scanId: r.scanId, root: r.root, phase: "running", progress: null, summary: null, error: null });
-    st.setPage("explorer");
+    st.showExplorer(0, "flow");
   } catch (e) {
     toast({ kind: "error", title: "Tarama başlatılamadı", detail: errorText(e) });
   }
@@ -38,6 +48,7 @@ export function installScanListeners() {
     } catch {
       /* özet alınamazsa aşağıda hata gösterilir */
     }
+    if (useApp.getState().scan.scanId !== d.scanId) return;
     const phase = d.error ? "error" : d.cancelled ? "cancelled" : "done";
     useApp.getState().patchScan({ phase, summary, error: d.error });
     useApp.getState().bumpRevision();

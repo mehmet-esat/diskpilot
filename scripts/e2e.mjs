@@ -51,11 +51,10 @@ try {
   }
 
   failed += run("node", ["scripts/e2e-context-menu.mjs"]) ? 1 : 0;
-  failed += run("node", ["scripts/e2e-delete.mjs"]) ? 1 : 0;
   if (withShots) {
-    failed += run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/make-test-tree.ps1"]) ? 1 : 0;
     failed += run("node", ["scripts/shots.mjs", "both"]) ? 1 : 0;
   }
+  failed += run("node", ["scripts/e2e-delete.mjs"]) ? 1 : 0;
 } catch (e) {
   console.error(String(e));
   failed += 1;

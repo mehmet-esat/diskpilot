@@ -1,18 +1,15 @@
 import { useEffect, useState } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
 import {
   ArrowClockwise20Regular,
-  Broom24Regular,
   FolderOpen20Regular,
-  Recycle20Regular,
   Search20Regular,
   Warning16Filled,
 } from "@fluentui/react-icons";
-import { DriveGauge } from "../components/DriveGauge";
 import { Badge, Button, EmptyState, IconButton, Panel, Spinner } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { formatBytes, formatPercent } from "../lib/format";
-import { beginScan } from "../lib/scanController";
+import { SessionOverview } from "./SessionOverview";
+import { beginScan, pickFolder } from "../lib/scanController";
 import type { DriveInfo } from "../lib/types";
 import { toast, useApp } from "../store";
 import { PageHeader } from "./PageHeader";
@@ -32,7 +29,6 @@ function driveTitle(d: DriveInfo) {
 export function Home() {
   const [drives, setDrives] = useState<DriveInfo[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const system = useApp((s) => s.system);
   const setPage = useApp((s) => s.setPage);
   const scan = useApp((s) => s.scan);
 
@@ -52,31 +48,26 @@ export function Home() {
     refresh();
   }, []);
 
-  async function pickFolder() {
-    const dir = await open({ directory: true, multiple: false, title: "Taranacak klasörü seçin" });
-    if (typeof dir === "string") beginScan(dir);
-  }
-
-  const scanning = scan.phase === "running" || scan.phase === "paused";
+  const scanning = scan.phase === "running" || scan.phase === "paused" || scan.phase === "cancelling";
 
   return (
     <div className="flex h-full flex-col">
       <PageHeader
         title="Sürücüler"
-        subtitle="Bir sürücüyü ya da klasörü tarayın; neyin yer kapladığını klasör klasör görün."
+        subtitle="Alanı neyin kapladığını görmek için bir sürücü veya klasör seçin."
         actions={
           <>
             <IconButton label="Sürücüleri yenile" onClick={refresh} disabled={loading}>
               <ArrowClockwise20Regular />
             </IconButton>
-            <Button icon={<FolderOpen20Regular />} onClick={pickFolder}>
+            <Button icon={<FolderOpen20Regular />} disabled={scanning} onClick={pickFolder}>
               Klasör tara
             </Button>
           </>
         }
       />
 
-      <div className="min-h-0 flex-1 overflow-auto px-8 pb-8">
+      <div className="min-h-0 flex-1 overflow-auto px-8 pb-5">
         {drives === null ? (
           <div className="flex h-48 items-center justify-center text-ink-2">
             <Spinner className="mr-2" /> Sürücüler okunuyor…
@@ -89,20 +80,30 @@ export function Home() {
             action={<Button onClick={pickFolder}>Klasör seç</Button>}
           />
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(360px,1fr))] gap-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(420px,1fr))] gap-5">
             {drives.map((d) => {
               const used = d.total - d.free;
               const freePct = d.total ? (d.free * 100) / d.total : 0;
               const current = scanning && scan.root?.toLowerCase().startsWith(d.root.toLowerCase());
               return (
-                <Panel key={d.root} className="flex items-center gap-5 p-5">
-                  <DriveGauge total={d.total} free={d.free} size={150} />
-                  <div className="min-w-0 flex-1">
-                    <h2 className="font-display truncate text-[17px] leading-6 font-semibold">{driveTitle(d)}</h2>
+                <Panel key={d.root} className="flex items-center justify-evenly gap-6 p-6">
+                  <div className="flex w-[40%] max-w-[245px] flex-col items-center">
+                    <img src="/drive.svg" alt="" draggable={false} className="w-[78%] max-w-[170px] drop-shadow-[0_12px_10px_#4a339329]" />
+                    <strong className="num font-display text-3xl tracking-[-0.045em]">{formatBytes(d.free)}</strong>
+                    <span className="text-sm text-ink-2">Boş alan</span>
+                  </div>
+                  <div className="min-w-0 max-w-[450px] flex-1">
+                    <h2 title={driveTitle(d)} className="font-display truncate text-[21px] leading-7 font-semibold tracking-tight">{driveTitle(d)}</h2>
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       <Badge>{KIND[d.kind] ?? d.kind}</Badge>
                       {d.fileSystem && <Badge>{d.fileSystem}</Badge>}
                       {d.ssd != null && <Badge>{d.ssd ? "SSD" : "HDD"}</Badge>}
+                    </div>
+                    <div className="mt-5 h-2 overflow-hidden rounded-full bg-sunken" role="img" aria-label={`Doluluk ${formatPercent(100 - freePct)}`}>
+                      <div
+                        className={`h-full rounded-full ${freePct < 10 ? "bg-danger" : freePct < 20 ? "bg-warn" : "fill-accent"}`}
+                        style={{ width: `${100 - freePct}%` }}
+                      />
                     </div>
                     <dl className="num mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-[13px]">
                       <dt className="text-ink-2">Kullanılan</dt>
@@ -122,7 +123,9 @@ export function Home() {
                     )}
                     <Button
                       variant={current ? "secondary" : "primary"}
-                      className="mt-3 w-full"
+                      size="lg"
+                      disabled={scanning && !current}
+                      className="mt-4 w-full"
                       onClick={() => (current ? setPage("explorer") : beginScan(d.root))}
                     >
                       {current ? "Taramayı görüntüle" : "Tara"}
@@ -134,31 +137,7 @@ export function Home() {
           </div>
         )}
 
-        <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(360px,1fr))] gap-4">
-          <button
-            onClick={() => setPage("cleanup")}
-            className="group flex items-center gap-4 glass-card rim rounded-xl p-4 text-left transition-[transform,background] duration-200 hover:-translate-y-px hover:bg-[color-mix(in_srgb,var(--raised),var(--bubble)_60%)]"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent-soft text-[22px] text-accent">
-              <Broom24Regular />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">Akıllı temizlik</span>
-              <span className="block text-[13px] text-ink-2">Önbellek, geçici dosya ve günlükleri önizleyip temizleyin.</span>
-            </span>
-          </button>
-          <div className="flex items-center gap-4 glass-card rim rounded-xl p-4">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-hover text-[22px] text-ink-2">
-              <Recycle20Regular />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">Geri Dönüşüm Kutusu</span>
-              <span className="num block text-[13px] text-ink-2">
-                {system ? (system.recycleBinItems ? `${system.recycleBinItems} öğe · ${formatBytes(system.recycleBinSize)}` : "Boş") : "—"}
-              </span>
-            </span>
-          </div>
-        </div>
+        <SessionOverview />
       </div>
     </div>
   );

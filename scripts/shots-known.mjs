@@ -22,6 +22,7 @@ const settle = () => page.waitForTimeout(700);
 const scan = async (p) => {
   await page.evaluate(async (x) => (await import("/src/lib/scanController.ts")).beginScan(x), p);
   await page.getByText(/sürdü/).waitFor();
+  await page.getByRole("radio", { name: "Ayrıntılar", exact: true }).click();
 };
 const openRow = (name) => page.locator("[role=row]", { has: page.getByText(name, { exact: true }) }).first().dblclick();
 const canvasOf = (label) => page.getByRole("img", { name: label });

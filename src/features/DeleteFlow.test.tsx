@@ -41,6 +41,33 @@ describe("iki onaylı silme akışı", () => {
     calls.length = 0;
   });
 
+  it("taşıma modunda kutunun kalıcı olarak boşalacağını iki aşamada da açıklar", async () => {
+    render(<DeleteFlowHost />);
+    act(() => openDeleteFlow({
+      ...summary, mode: "recycleBin",
+      items: [summary.items[0], { ...summary.items[1], path: "::RecycleBin::", category: "recyclebin" }],
+    }));
+    expect(await screen.findByText(/kalıcı olarak boşaltılacak/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Devam et" }));
+    expect(await screen.findByText(/kutuları boşaltılacak/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Kutuyu boşalt ve taşı" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Geri alınamayacağını anlıyorum" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Vazgeç" }));
+    expect(calls).toEqual(["confirm_first", "cancel"]);
+  });
+
+  it("yalnızca kutuyu boşaltmak kalıcı silme uyarısı gerektirir", async () => {
+    render(<DeleteFlowHost />);
+    act(() => openDeleteFlow({
+      ...summary, mode: "recycleBin",
+      items: [{ ...summary.items[0], path: "::RecycleBin::", category: "recyclebin" }],
+    }));
+    fireEvent.click(await screen.findByRole("button", { name: "Devam et" }));
+    expect(await screen.findByRole("button", { name: "Kalıcı olarak sil" })).toBeDisabled();
+    expect(screen.queryByText(/taşınacak/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Vazgeç" }));
+  });
+
   it("özet → son onay → sonuç; onay kutusu olmadan silmez, Enter tetiklemez", async () => {
     render(<DeleteFlowHost />);
     act(() => openDeleteFlow(summary));

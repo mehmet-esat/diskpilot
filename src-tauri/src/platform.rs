@@ -568,8 +568,15 @@ pub fn relaunch_as_admin() -> bool {
     r.0 as usize > 32
 }
 
-/// Dosyayı/klasörü varsayılan programla açar.
+/// Klasör menüsü açıkça Dosya Gezgini'ni ister. "open" fiili başka bir
+/// dosya yöneticisine kayıtlı olabileceğinden yalnız dosyalarda kullanılır.
 pub fn shell_open(path: &str) -> bool {
+    if std::path::Path::new(&long_path(path)).is_dir() {
+        return std::process::Command::new("explorer.exe")
+            .arg(display_path(path))
+            .spawn()
+            .is_ok();
+    }
     let p = wide(&display_path(path));
     let verb = wide("open");
     let r = unsafe {

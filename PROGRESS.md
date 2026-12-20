@@ -1,6 +1,14 @@
 # DiskPilot — İlerleme
 
-Son güncelleme: 19.12.2026 · Şu anki aşama: §9 tamamlandı; ek özellik: klasör tanıma ve güvenlik renkleri (`klasor-guvenlik` dalı)
+Son güncelleme 20.12.2026 · Akış görünümü (`master`)
+
+## 20.12.2026 · Akış
+
+- **Tamamlanan** — Sürücü kartları, açık ve koyu tema, alt gezinme ve varsayılan Akış görünümü gerçek WebView2 penceresinde incelendi. Ayrıntılar aynı konumda ağaç, harita, halka, en büyükler ve türleri açıyor. Başlık silme sonrası yenileniyor.
+- **Kararlar** — Tek seviyeli tarama görünümünden en çok sekiz satır üretiliyor. Dosyalar ve diğer klasörler yalnızca ayrıntılara geçiyor. Akış sağ tık menüsü, Ayrıntılar'da bırakılan seçimi silme isteğine eklemiyor. Klasör açma komutu özel dosya yöneticisi kayıtlarından bağımsız olarak Windows Gezgini'ni çağırıyor.
+- **Test sonuçları** — TypeScript ve Vite geçti. Vitest 48/48, Rust 38 birim ve 15 entegrasyon, WebView2 33/33 kontrol geçti. Açık ve koyu tema için 38 görüntü alındı. Akış ayrıca 1000 × 660 boyutunda kontrol edildi. Silme denemeleri geçici yapay ağaçlarla sınırlı tutuldu.
+- **Devam eden ve eksik kalan** — Kullanıcının tasarım değerlendirmesi bekleniyor. Kurulu kopya değiştirilmedi.
+- **Test edilmeyenler ve bilinen sınırlar** — Beş isteğe bağlı Rust ölçüm/tanı testi çalıştırılmadı. Şeritler sağ uçta komşu satırı kapatmayacak şekilde daraltılır. Kesin karşılaştırma için boyut ve yüzde gösterilir.
 
 ## Tamamlanan (testle doğrulandı)
 

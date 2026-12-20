@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { DeleteMode, ScanProgress, ScanSummary, SystemInfo } from "./lib/types";
 
 export type Page = "home" | "explorer" | "cleanup" | "duplicates" | "history" | "settings";
+export type ExplorerView = "flow" | "details";
 export type ThemePref = "system" | "light" | "dark";
 
 interface Settings {
@@ -41,6 +42,11 @@ interface ScanState {
 
 interface AppStore extends Settings {
   page: Page;
+  focus: number;
+  view: ExplorerView;
+  setFocus: (focus: number) => void;
+  setView: (view: ExplorerView) => void;
+  showExplorer: (focus: number, view: ExplorerView) => void;
   system: SystemInfo | null;
   scan: ScanState;
   setPage: (p: Page) => void;
@@ -54,6 +60,11 @@ interface AppStore extends Settings {
 export const useApp = create<AppStore>((set, get) => ({
   ...loadSettings(),
   page: "home",
+  focus: 0,
+  view: "flow",
+  setFocus: (focus) => set({ focus }),
+  setView: (view) => set({ view }),
+  showExplorer: (focus, view) => set({ page: "explorer", focus, view }),
   system: null,
   scan: { scanId: null, root: null, phase: "idle", progress: null, summary: null, error: null, revision: 0 },
   setPage: (page) => set({ page }),

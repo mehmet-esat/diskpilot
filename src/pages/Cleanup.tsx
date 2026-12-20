@@ -22,6 +22,7 @@ import { Dialog } from "../components/Dialog";
 import { api, errorText } from "../lib/api";
 import { formatBytes, formatCount, formatDate, formatRelative, splitBytes } from "../lib/format";
 import type { CleanupFile, CleanupScanResult, Leftover } from "../lib/types";
+import { summarizeCleanup, useCleanupStatus, type CleanupChoices } from "../features/cleanupSummary";
 import { categoryLabel, startDelete } from "../features/DeleteFlow";
 import { toast, useApp } from "../store";
 import { PageHeader } from "./PageHeader";
@@ -39,14 +40,7 @@ const META: Record<string, { icon: ReactNode; desc: string }> = {
 };
 
 /** Sayfadan çıkıp dönünce sonuç ve seçimler kaybolmasın (uygulama açık kaldıkça). */
-type Saved = {
-  res: CleanupScanResult;
-  cats: Set<string>;
-  excludedRules: Set<string>;
-  excludedPaths: Set<string>;
-  recycle: boolean;
-  leftSel: Set<string>;
-};
+type Saved = CleanupChoices & { res: CleanupScanResult };
 let saved: Saved | null = null;
 /** Sayfadan çıkılırken süren tarama; dönünce sonucu beklenir. */
 let pending: Promise<CleanupScanResult> | null = null;
@@ -57,8 +51,8 @@ export function Cleanup() {
   const [scanning, setScanning] = useState(pending !== null);
   const [cats, setCats] = useState<Set<string>>(saved?.cats ?? new Set());
   const [excludedRules, setExcludedRules] = useState<Set<string>>(saved?.excludedRules ?? new Set());
-  const [excludedPaths, setExcludedPaths] = useState<Set<string>>(saved?.excludedPaths ?? new Set());
-  const [recycle, setRecycle] = useState(saved?.recycle ?? true);
+  const [excludedPaths, setExcludedPaths] = useState<Map<string, CleanupFile>>(saved?.excludedPaths ?? new Map());
+  const [recycle, setRecycle] = useState(saved?.recycle ?? false);
   const [leftSel, setLeftSel] = useState<Set<string>>(saved?.leftSel ?? new Set());
   const [open, setOpen] = useState<string | null>(null);
   const [files, setFiles] = useState<{ category: string; rule: string | null; title: string } | null>(null);
@@ -85,12 +79,14 @@ export function Cleanup() {
         res: r,
         cats: new Set(r.categories.filter((c) => DEFAULT_ON.has(c.id) && c.size > 0).map((c) => c.id)),
         excludedRules: new Set(r.categories.flatMap((c) => c.rules.filter((x) => x.defaultOff).map((x) => x.id))),
-        excludedPaths: new Set(),
-        recycle: r.recycleBinItems > 0,
+        excludedPaths: new Map(),
+        // Kutuyu boşaltmak, taşıma modunda da kalıcıdır.
+        recycle: false,
         // Güçlü kanıtlı kalıntılar seçili gelir; orta kanıtlılar kullanıcı seçmedikçe silinmez
         leftSel: new Set(r.leftovers.filter((l) => l.confidence === "high").map((l) => l.path)),
       };
       saved = s;
+      useCleanupStatus.setState({ found: summarizeCleanup(r).available });
       if (mounted.current) {
         setRes(s.res);
         setCats(s.cats);
@@ -102,7 +98,10 @@ export function Cleanup() {
     } catch (e) {
       toast({ kind: "error", title: "Temizlik taraması tamamlanamadı", detail: errorText(e) });
     } finally {
-      if (pending === p) pending = null;
+      if (pending === p) {
+        pending = null;
+        useCleanupStatus.setState({ running: false });
+      }
       if (mounted.current) setScanning(false);
     }
   }
@@ -114,6 +113,8 @@ export function Cleanup() {
   }, []);
 
   async function run() {
+    if (pending) return;
+    useCleanupStatus.setState({ running: true });
     pending = api.cleanupScan();
     await wait(pending);
   }
@@ -123,34 +124,19 @@ export function Cleanup() {
     [res],
   );
 
-  // Seçim toplamı (hariç tutulan kurallar ve engellenen kurallar düşülür; tek tek hariç tutulan dosyalar
-  // boyutları bilinmediğinden burada düşülmez, kesin toplam silme özetinde gösterilir)
-  const total = useMemo(() => {
-    if (!res) return 0;
-    let t = 0;
-    for (const c of res.categories) {
-      if (!cats.has(c.id)) continue;
-      for (const r of c.rules) if (!r.blocked && !excludedRules.has(r.id)) t += r.size;
-    }
-    if (recycle) t += res.recycleBinSize;
-    for (const l of res.leftovers) if (leftSel.has(l.path)) t += l.size;
-    return t;
-  }, [res, cats, excludedRules, recycle, leftSel]);
-
-  const totalAvailable = useMemo(() => {
-    if (!res) return 0;
-    return res.categories.reduce((a, c) => a + c.size, 0) + res.recycleBinSize;
-  }, [res]);
+  const totals = useMemo(() => res && summarizeCleanup(res, {
+    cats, excludedRules, excludedPaths, recycle, leftSel,
+  }), [res, cats, excludedRules, excludedPaths, recycle, leftSel]);
 
   async function clean() {
-    if (!res) return;
+    if (!res || scanning || pending) return;
     await startDelete(
       () =>
         api.cleanupPrepare(
           {
             categories: [...cats],
             excludedRules: [...excludedRules],
-            excludedPaths: [...excludedPaths],
+            excludedPaths: [...excludedPaths.keys()],
             recycleBin: recycle && res.recycleBinItems > 0,
             leftovers: [...leftSel],
           },
@@ -163,7 +149,7 @@ export function Cleanup() {
     );
   }
 
-  if (!res) {
+  if (!res || !totals) {
     return (
       <div className="flex h-full flex-col">
         <PageHeader
@@ -198,21 +184,45 @@ export function Cleanup() {
     );
   }
 
+  const { selected: total, available: totalAvailable, skippedRecent } = totals;
   const big = splitBytes(total);
+  const selectedShare = totalAvailable ? (total / totalAvailable) * 100 : 0;
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       <PageHeader
         title="Akıllı temizlik"
-        subtitle={`${formatBytes(totalAvailable)} temizlenebilir alan bulundu. Kategorileri açıp hangi dosyaların neden listelendiğini görebilirsiniz.`}
+        subtitle={scanning ? "Sonuçlar güncelleniyor…" : `${formatBytes(totalAvailable)} temizlenebilir alan bulundu. Dosyaları ve öneri nedenlerini inceleyin.`}
         actions={
-          <Button icon={<ArrowClockwise20Regular />} onClick={run} busy={scanning}>
-            Yeniden tara
-          </Button>
+          <>
+            <ol aria-label="Temizlik adımları" className="mr-4 flex items-center gap-2 text-[13px]">
+              <li className="rounded-full bg-ok-soft px-3 py-1.5 font-medium text-ok">{scanning ? "Taranıyor…" : "✓ Tarandı"}</li>
+              <li aria-current="step" className="rounded-full bg-accent-soft px-3 py-1.5 font-semibold text-accent">2. İncele</li>
+              <li className="text-ink-2">3. Onayla</li>
+            </ol>
+            <Button icon={<ArrowClockwise20Regular />} onClick={run} busy={scanning}>
+              Yeniden tara
+            </Button>
+          </>
         }
       />
 
-      <div className="min-h-0 flex-1 overflow-auto px-8 pb-28">
+      <div className="min-h-0 flex-1 overflow-auto px-8 pb-3">
+        <div className="mb-4 flex items-center gap-6 rounded-xl border border-line bg-pane px-5 py-4">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between text-[13px]">
+              <span className="font-medium text-accent">Seçili · {formatBytes(total)}</span>
+              <span className="text-ink-2">Seçim dışında · {formatBytes(totalAvailable - total)}</span>
+            </div>
+            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-sunken" aria-hidden>
+              <div className="fill-accent h-full rounded-full transition-[width]" style={{ width: `${selectedShare}%` }} />
+            </div>
+          </div>
+          <span className="flex max-w-[36%] items-center gap-2 border-l border-line pl-5 text-[13px] text-ink-2">
+            <LockClosed16Regular className="shrink-0 text-ok" />
+            {skippedRecent ? `${formatCount(skippedRecent)} yeni dosya korundu.` : "Yeni dosyalar için süre sınırları uygulanır."}
+          </span>
+        </div>
         {!res.isAdmin && res.categories.some((c) => c.rules.some((r) => r.blocked?.startsWith("Yönetici"))) && (
           <div className="mb-4 flex items-center gap-3 rounded-lg bg-hover px-4 py-2.5 text-[13px]">
             <ShieldKeyhole20Regular className="shrink-0 text-[18px] text-accent" />
@@ -229,14 +239,15 @@ export function Cleanup() {
             const on = cats.has(c.id);
             const expanded = open === c.id;
             const usable = c.rules.filter((r) => !r.blocked);
-            const selSize = usable.filter((r) => !excludedRules.has(r.id)).reduce((a, r) => a + r.size, 0);
+            const selSize = totals.byCategory.get(c.id) ?? 0;
             return (
-              <div key={c.id}>
+              <div key={c.id} className={cx(on && selSize > 0 && "bg-accent-soft")}>
                 <div className="flex items-center gap-4 px-4 py-3.5">
                   <Checkbox
+                    label={<span className="sr-only">{categoryLabel(c.id)}</span>}
                     checked={on}
-                    indeterminate={on && usable.some((r) => excludedRules.has(r.id)) && usable.some((r) => !excludedRules.has(r.id))}
-                    disabled={c.size === 0}
+                    indeterminate={on && selSize < c.size}
+                    disabled={!usable.some((r) => r.size > 0)}
                     onChange={(v) => {
                       const n = new Set(cats);
                       v ? n.add(c.id) : n.delete(c.id);
@@ -277,6 +288,8 @@ export function Cleanup() {
                           <li key={r.id} className="flex items-start gap-3 px-3.5 py-3">
                             <Checkbox
                               className="mt-0.5"
+                              label={<span className="sr-only">{r.app}</span>}
+                              indeterminate={on && !r.blocked && !excludedRules.has(r.id) && (totals.byRule.get(r.id) ?? 0) < r.size}
                               checked={on && !excludedRules.has(r.id) && !r.blocked}
                               disabled={!on || !!r.blocked || r.size === 0}
                               onChange={(v) => {
@@ -303,7 +316,7 @@ export function Cleanup() {
                               )}
                             </div>
                             <div className="num shrink-0 text-right text-[13px]">
-                              <p className="font-medium">{formatBytes(r.size)}</p>
+                              <p className="font-medium">{formatBytes(totals.byRule.get(r.id) ?? r.size)}</p>
                               <p className="text-ink-3">{formatCount(r.count)} dosya</p>
                               {r.count > 0 && (
                                 <button
@@ -325,14 +338,14 @@ export function Cleanup() {
           })}
 
           <div className="flex items-center gap-4 px-4 py-3.5">
-            <Checkbox checked={recycle && res.recycleBinItems > 0} disabled={res.recycleBinItems === 0} onChange={setRecycle} />
+            <Checkbox label={<span className="sr-only">Geri Dönüşüm Kutusu’nu boşalt</span>} checked={recycle && res.recycleBinItems > 0} disabled={res.recycleBinItems === 0} onChange={setRecycle} />
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-[20px] text-accent">
               <Recycle20Regular />
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-semibold">Geri Dönüşüm Kutusu</p>
               <p className="truncate text-[13px] text-ink-2">
-                {res.recycleBinItems > 0 ? "Daha önce sildiğiniz öğeler. Boşaltınca geri getirilemez." : "Geri Dönüşüm Kutusu boş."}
+                {res.recycleBinItems > 0 ? "Tüm sürücülerdeki mevcut öğeler kalıcı olarak silinir." : "Geri Dönüşüm Kutusu boş."}
               </p>
             </div>
             <span className="num w-28 shrink-0 text-right">
@@ -347,21 +360,22 @@ export function Cleanup() {
       </div>
 
       {/* Alt eylem çubuğu */}
-      <div className="pointer-events-none absolute right-0 bottom-0 left-0 px-8 pb-5">
-        <div className="pointer-events-auto flex items-center gap-4 glass-float rim rounded-[22px] px-5 py-3">
+      <div className="shrink-0 px-8 pt-2 pb-1">
+        <div className="flex items-center gap-4 glass-card rim rounded-[22px] px-5 py-3">
           <div className="flex-1">
             <p className="text-[13px] text-ink-2">Seçilenler</p>
-            <p className="num font-display text-[22px] leading-7 font-semibold">
+            <p aria-live="polite" aria-atomic="true" className="num font-display text-[22px] leading-7 font-semibold">
               {big.value} <span className="text-[15px] font-medium text-ink-2">{big.unit}</span>
             </p>
           </div>
-          <p className="max-w-[44ch] text-[12px] text-ink-3">
-            {deleteMode === "recycleBin"
-              ? "Seçilenler Geri Dönüşüm Kutusu'na taşınır. Önce özet, sonra onay gösterilir."
-              : "Seçilenler kalıcı olarak silinir. Önce özet, sonra son onay gösterilir."}
-          </p>
-          <Button variant="primary" size="lg" icon={<Broom24Regular className="text-[20px]" />} disabled={total === 0} onClick={clean}>
-            Temizle
+          <div className="max-w-[54ch] text-[13px] text-ink-2">
+            <p>{deleteMode === "recycleBin"
+              ? "Dosyalar kutuya taşınır. Alan, kutu boşaltılınca açılır."
+              : "Kalıcı silme için iki onay gerekir. Önce özeti inceleyin."}</p>
+            {recycle && <p className="font-semibold text-danger">Kutudaki mevcut öğeler kalıcı olarak silinecek.</p>}
+          </div>
+          <Button variant="primary" size="lg" disabled={scanning || total === 0} onClick={clean}>
+            Seçimi gözden geçir
           </Button>
         </div>
       </div>
@@ -370,9 +384,10 @@ export function Cleanup() {
         <FilesDialog
           {...files}
           excluded={excludedPaths}
-          onToggle={(p, on) => {
-            const n = new Set(excludedPaths);
-            on ? n.delete(p.toLowerCase()) : n.add(p.toLowerCase());
+          onToggle={(file, on) => {
+            const n = new Map(excludedPaths);
+            const path = file.path.toLowerCase();
+            on ? n.delete(path) : n.set(path, file);
             setExcludedPaths(n);
           }}
           onClose={() => setFiles(null)}
@@ -447,8 +462,8 @@ function FilesDialog({
   category: string;
   rule: string | null;
   title: string;
-  excluded: Set<string>;
-  onToggle: (path: string, on: boolean) => void;
+  excluded: Map<string, CleanupFile>;
+  onToggle: (file: CleanupFile, on: boolean) => void;
   onClose: () => void;
 }) {
   const [items, setItems] = useState<CleanupFile[] | null>(null);
@@ -461,6 +476,9 @@ function FilesDialog({
       const p = await api.cleanupFiles(category, rule, offset, PAGE);
       setTotal(p.total);
       setItems((prev) => (offset === 0 ? p.items : [...(prev ?? []), ...p.items]));
+    } catch (e) {
+      if (!offset) setItems([]);
+      toast({ kind: "error", title: "Dosyalar okunamadı", detail: errorText(e) });
     } finally {
       setLoading(false);
     }
@@ -496,7 +514,7 @@ function FilesDialog({
             const on = !excluded.has(f.path.toLowerCase());
             return (
               <li key={f.path} className={cx("flex items-center gap-3 border-b border-line px-3 py-1.5 last:border-b-0", !on && "opacity-60")}>
-                <Checkbox checked={on} onChange={(v) => onToggle(f.path, v)} />
+                <Checkbox label={<span className="sr-only">{f.path}</span>} checked={on} onChange={(v) => onToggle(f, v)} />
                 <span className="selectable min-w-0 flex-1 truncate text-[13px]" title={f.path}>
                   {f.path}
                 </span>
@@ -516,7 +534,7 @@ function FilesDialog({
       )}
       {excluded.size > 0 && (
         <p className="mt-3 flex items-center gap-1.5 text-[12px] text-ink-2">
-          <Warning16Filled className="text-warn" /> Hariç tuttuğunuz dosyalar özette düşülmüş olarak görünecek.
+          <Warning16Filled className="text-warn" /> Hariç tuttuğunuz dosyalar seçili toplamdan düşüldü.
         </p>
       )}
     </Dialog>

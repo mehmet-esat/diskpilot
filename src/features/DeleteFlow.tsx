@@ -92,7 +92,10 @@ export function DeleteFlowHost() {
   const [busy, setBusy] = useState(false);
 
   const s = st.summary;
-  const permanent = s?.mode !== "recycleBin";
+  const bin = useMemo(() => s?.items.find((it) => it.path === "::RecycleBin::"), [s]);
+  const permanent = s?.mode !== "recycleBin" || (!!bin && s.items.length === 1);
+  const mixed = !!bin && !permanent;
+  const irreversible = permanent || mixed;
   const itemCount = s?.items.length ?? 0;
 
   const groups = useMemo(() => {
@@ -143,6 +146,16 @@ export function DeleteFlowHost() {
       useFlow.setState({ step: "result", result: r });
       bumpRevision();
       st.onDone?.(r, s);
+      // Ağaç güncellendikten sonra üst bilgiyi de aynı taramadan yenile.
+      const { scan } = useApp.getState();
+      if (scan.summary) {
+        api.scanSummary().then((summary) => {
+          const current = useApp.getState();
+          if (summary && summary.scanId === current.scan.scanId && current.scan.revision === scan.revision) {
+            current.patchScan({ summary });
+          }
+        }).catch(() => toast({ kind: "warning", title: "Tarama özeti güncellenemedi" }));
+      }
     } catch (e) {
       useFlow.setState({ step: "confirm", error: errorText(e) });
     }
@@ -160,7 +173,7 @@ export function DeleteFlowHost() {
         onClose={close}
         width={640}
         initialFocus={cancelRef}
-        title={permanent ? "Silinecekleri gözden geçirin" : "Geri Dönüşüm Kutusu'na taşınacaklar"}
+        title={mixed ? "Temizliği gözden geçirin" : permanent ? "Silinecekleri gözden geçirin" : "Geri Dönüşüm Kutusu'na taşınacaklar"}
         footer={
           <>
             <span className="mr-auto text-[13px] text-ink-3">1 / 2 · Onay 2 dakika geçerlidir</span>
@@ -175,7 +188,7 @@ export function DeleteFlowHost() {
       >
         <div className="flex items-end justify-between gap-4 rounded-lg bg-sunken px-4 py-3.5">
           <div>
-            <p className="text-[13px] text-ink-2">{permanent ? "Kalıcı olarak silinecek" : "Taşınacak"}</p>
+            <p className="text-[13px] text-ink-2">{mixed ? "Toplam seçim" : permanent ? "Kalıcı olarak silinecek" : "Taşınacak"}</p>
             <p className="num font-display text-[28px] leading-9 font-semibold">{formatBytes(s.totalSize)}</p>
           </div>
           <p className="num pb-1 text-right text-sm text-ink-2">
@@ -236,6 +249,12 @@ export function DeleteFlowHost() {
           </div>
         )}
 
+        {bin && (
+          <p className="mt-3 rounded-lg bg-danger-soft px-4 py-3 font-medium text-danger">
+            Tüm sürücülerdeki Geri Dönüşüm Kutusu kalıcı olarak boşaltılacak ({formatBytes(bin.size)}).
+            {mixed && " Diğer öğeler daha sonra kutuya taşınacak."}
+          </p>
+        )}
         <h3 className="mt-5 mb-2 text-[13px] font-semibold text-ink-2">Öğeler</h3>
         <ul className="max-h-[240px] overflow-auto rounded-lg border border-line">
           {s.items.slice(0, LIST_LIMIT).map((it) => (
@@ -267,8 +286,8 @@ export function DeleteFlowHost() {
         width={520}
         initialFocus={cancelRef}
         closeOnEscape={!running}
-        tone={permanent ? "danger" : "default"}
-        title={permanent ? "Son onay" : "Taşımayı onaylayın"}
+        tone={irreversible ? "danger" : "default"}
+        title={irreversible ? "Son onay" : "Taşımayı onaylayın"}
         footer={
           <>
             <span className="mr-auto text-[13px] text-ink-3">2 / 2</span>
@@ -276,7 +295,7 @@ export function DeleteFlowHost() {
               Vazgeç
             </Button>
             <Button
-              variant={permanent ? "danger" : "primary"}
+              variant={irreversible ? "danger" : "primary"}
               icon={<Delete20Regular />}
               disabled={!ack}
               busy={running}
@@ -286,19 +305,23 @@ export function DeleteFlowHost() {
               }}
               onClick={execute}
             >
-              {permanent ? "Kalıcı olarak sil" : "Geri Dönüşüm Kutusu'na taşı"}
+              {mixed ? "Kutuyu boşalt ve taşı" : permanent ? "Kalıcı olarak sil" : "Geri Dönüşüm Kutusu'na taşı"}
             </Button>
           </>
         }
       >
-        <div className={permanent ? "rounded-lg border border-danger/35 bg-danger-soft px-4 py-3.5" : "rounded-lg bg-sunken px-4 py-3.5"}>
-          <p className={permanent ? "text-[15px] leading-6 font-semibold text-danger" : "text-[15px] leading-6 font-semibold"}>
-            {permanent
+        <div className={irreversible ? "rounded-lg border border-danger/35 bg-danger-soft px-4 py-3.5" : "rounded-lg bg-sunken px-4 py-3.5"}>
+          <p className={irreversible ? "text-[15px] leading-6 font-semibold text-danger" : "text-[15px] leading-6 font-semibold"}>
+            {mixed && bin
+              ? `Önce tüm sürücülerin kutuları boşaltılacak (${formatBytes(bin.size)}). Bu işlem geri alınamaz.`
+              : permanent
               ? `${formatCount(itemCount)} öğe, ${formatBytes(s.totalSize)} kalıcı olarak silinecek. Bu işlem geri alınamaz.`
               : `${formatCount(itemCount)} öğe, ${formatBytes(s.totalSize)} Geri Dönüşüm Kutusu'na taşınacak.`}
           </p>
           <p className="mt-1 text-[13px] text-ink-2">
-            {permanent
+            {mixed && bin
+              ? `Ardından kalan ${formatCount(itemCount - 1)} öğe (${formatBytes(s.totalSize - bin.size)}) kutuya taşınacak.`
+              : permanent
               ? "Silinen dosyalar Geri Dönüşüm Kutusu'na gitmez ve DiskPilot ile geri getirilemez."
               : "Taşınan öğeleri Geri Dönüşüm Kutusu'ndan geri yükleyebilirsiniz; alan, kutu boşaltılınca açılır."}
           </p>
@@ -308,12 +331,12 @@ export function DeleteFlowHost() {
             checked={ack}
             onChange={setAck}
             disabled={running}
-            label={permanent ? "Geri alınamayacağını anlıyorum" : "Bu öğelerin taşınacağını anlıyorum"}
+            label={irreversible ? "Geri alınamayacağını anlıyorum" : "Bu öğelerin taşınacağını anlıyorum"}
           />
         </div>
         {running && (
           <p className="mt-4 flex items-center gap-2 text-sm text-ink-2">
-            <Spinner /> {permanent ? "Siliniyor…" : "Taşınıyor…"} Bu pencere iş bitince sonucu gösterecek.
+            <Spinner /> {mixed ? "Temizleniyor…" : permanent ? "Siliniyor…" : "Taşınıyor…"} Bu pencere iş bitince sonucu gösterecek.
           </p>
         )}
         {st.error && <p className="mt-3 text-sm text-danger">{st.error}</p>}
@@ -329,7 +352,7 @@ export function DeleteFlowHost() {
       open={st.open}
       onClose={close}
       width={560}
-      title={ok ? (permanent ? "Silme tamamlandı" : "Taşıma tamamlandı") : "Bazı öğeler silinemedi"}
+      title={ok ? (mixed ? "Temizlik tamamlandı" : permanent ? "Silme tamamlandı" : "Taşıma tamamlandı") : "Bazı öğeler silinemedi"}
       footer={
         <Button variant="primary" onClick={close} autoFocus>
           Kapat
@@ -339,7 +362,7 @@ export function DeleteFlowHost() {
       <div className="flex items-start gap-3 rounded-lg bg-sunken px-4 py-3.5">
         <span className="mt-0.5 text-[22px]">{ok ? <CheckmarkCircle20Filled className="text-ok" /> : <ErrorCircle20Regular className="text-warn" />}</span>
         <dl className="num grid flex-1 grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-          <dt className="text-ink-2">{permanent ? "Silinen" : "Taşınan"}</dt>
+          <dt className="text-ink-2">{mixed ? "İşlenen" : permanent ? "Silinen" : "Taşınan"}</dt>
           <dd className="font-medium">
             {formatCount(r.deletedFiles)} dosya{r.deletedDirs ? `, ${formatCount(r.deletedDirs)} klasör` : ""} · {formatBytes(r.deletedBytes)}
           </dd>

@@ -2,15 +2,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/*
-  DiskPilot tasarım belirteçleri — "sıvı cam".
-  Pencerenin arkasında sabit, yumuşak bir renk alanı (aurora) var; uygulamanın yüzeyleri bunun
-  üstünde yarı saydam cam katmanlardır. Kenarlarda ışık kırılmasını taklit eden ince bir parlama
-  (.rim) bulunur. Bulanıklaştırma (backdrop-filter) yalnızca altında içerik kayan yüzen katmanlarda
-  kullanılır (pencere, menü, bildirim): düz renk alanını bulanıklaştırmak görünür bir şey katmaz,
-  yalnızca maliyet getirir.
-  Vurgu: elektrik kobalt; yalnızca birincil eylemler ve seçimde. Tehlike kırmızısı yalnızca silmede.
-*/
+/* Akış: açık lavanta ve gece moru. Güvenlik renkleri iki temada da ayrı tutulur. */
 @theme {
   --font-sans: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
@@ -51,10 +43,10 @@
 
 :root {
   color-scheme: light;
-  --app-bg: #e6ebf5;
+  --app-bg: #f7f6fd;
   /* Ana cam levha ve kartlar */
-  --pane: rgba(255, 255, 255, 0.3);
-  --raised: rgba(255, 255, 255, 0.58);
+  --pane: #fff;
+  --raised: rgba(255, 255, 255, 0.86);
   /* Yüzen cam (pencere, menü): altındaki içerik bulanıklaşır */
   --float: rgba(250, 252, 255, 0.74);
   --sunken: rgba(110, 125, 165, 0.1);
@@ -64,14 +56,14 @@
   --line-strong: rgba(30, 45, 90, 0.15);
   --bubble: rgba(255, 255, 255, 0.86);
 
-  --ink: #10162a;
-  --ink-2: #47506a;
-  --ink-3: #6b7490;
+  --ink: #241f43;
+  --ink-2: #585571;
+  --ink-3: #706c87;
 
-  --accent: #2b62f6;
-  --accent-strong: #1c4fdc;
-  --accent-soft: rgba(43, 98, 246, 0.11);
-  --accent-2: #14aecf;
+  --accent: #6742cf;
+  --accent-strong: #5027b7;
+  --accent-soft: #7653ed18;
+  --accent-2: #a580f1;
   --danger: #d0303b;
   --danger-soft: rgba(208, 48, 59, 0.1);
   --warn: #9a5a00;
@@ -96,20 +88,15 @@
   --shadow-bubble: 0 0 0 1px rgba(30, 45, 95, 0.06), 0 2px 8px -2px rgba(30, 50, 120, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 1);
 
-  --backdrop:
-    radial-gradient(55% 60% at 4% 0%, rgba(86, 128, 255, 0.55), transparent 72%),
-    radial-gradient(42% 50% at 100% 0%, rgba(160, 125, 255, 0.4), transparent 72%),
-    radial-gradient(50% 58% at 92% 100%, rgba(30, 200, 225, 0.34), transparent 72%),
-    radial-gradient(42% 48% at 18% 100%, rgba(255, 168, 128, 0.32), transparent 72%),
-    radial-gradient(30% 36% at 60% 40%, rgba(120, 200, 255, 0.22), transparent 75%);
+  --backdrop: radial-gradient(ellipse at 18% 55%, var(--accent-soft), transparent 55%);
 }
 
 .dark {
   color-scheme: dark;
-  --app-bg: #080b13;
-  --pane: rgba(22, 27, 40, 0.52);
-  --raised: rgba(255, 255, 255, 0.055);
-  --float: rgba(26, 31, 45, 0.72);
+  --app-bg: #161328;
+  --pane: #241e3c;
+  --raised: #26213e;
+  --float: #231e3aeb;
   --sunken: rgba(0, 0, 0, 0.24);
   --hover: rgba(255, 255, 255, 0.065);
   --press: rgba(255, 255, 255, 0.1);
@@ -117,14 +104,14 @@
   --line-strong: rgba(255, 255, 255, 0.15);
   --bubble: rgba(255, 255, 255, 0.12);
 
-  --ink: #eef1f8;
-  --ink-2: #b2b9cb;
-  --ink-3: #8a92a8;
+  --ink: #f6f4ff;
+  --ink-2: #c6c0df;
+  --ink-3: #aaa3c8;
 
-  --accent: #7ea2ff;
-  --accent-strong: #9db8ff;
-  --accent-soft: rgba(126, 162, 255, 0.15);
-  --accent-2: #45d3ec;
+  --accent: #c0a3ff;
+  --accent-strong: #d1bbff;
+  --accent-soft: #9768fe23;
+  --accent-2: #9789ed;
   --danger: #ff6d74;
   --danger-soft: rgba(255, 109, 116, 0.13);
   --warn: #f3b24c;
@@ -147,11 +134,7 @@
   --shadow-pop: var(--edge), 0 28px 70px -16px rgba(0, 0, 0, 0.7);
   --shadow-bubble: 0 2px 10px -2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 
-  --backdrop:
-    radial-gradient(55% 60% at 4% 0%, rgba(50, 92, 255, 0.5), transparent 72%),
-    radial-gradient(45% 52% at 100% 0%, rgba(124, 82, 255, 0.36), transparent 72%),
-    radial-gradient(52% 58% at 94% 100%, rgba(10, 170, 200, 0.28), transparent 72%),
-    radial-gradient(40% 46% at 14% 100%, rgba(214, 70, 160, 0.18), transparent 72%);
+  --backdrop: radial-gradient(ellipse at 18% 55%, var(--accent-soft), transparent 55%);
 }
 
 /* ---------------------------------------------------------------- cam yüzeyler */
@@ -178,10 +161,6 @@
   z-index: 1;
 }
 
-.glass-pane {
-  background: var(--pane);
-  box-shadow: var(--shadow-pane);
-}
 .glass-card {
   background: var(--raised);
   box-shadow: var(--shadow-card);
@@ -192,13 +171,13 @@
   backdrop-filter: blur(28px) saturate(185%);
   box-shadow: var(--shadow-pop);
 }
-/* Seçili öğeyi taşıyan kayan cam kabarcık (kenar çubuğu, sekmeler) */
+/* Seçili öğeyi taşıyan kayan cam kabarcık (sekmeler) */
 .glass-bubble {
   background: var(--bubble);
   box-shadow: var(--shadow-bubble);
 }
 
-/* Birincil düğme: parlak kobalt hap; üstte ışık, altta renkli gölge */
+/* Birincil düğme: mor düğme; üstte ışık, altta renkli gölge */
 .btn-primary {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 55%),
@@ -211,7 +190,7 @@
 .dark .btn-primary {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 55%),
-    linear-gradient(135deg, #4c7dff, #3462f0);
+    linear-gradient(135deg, #7950df, #5f38c8);
 }
 .btn-primary:hover:not(:disabled) {
   filter: brightness(1.06);
@@ -249,7 +228,7 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* Doluluk ve ilerleme çubukları: kobalttan camgöbeğine */
+/* Doluluk ve ilerleme çubukları: mordan lavantaya */
 .fill-accent {
   background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, var(--accent-2)));
 }

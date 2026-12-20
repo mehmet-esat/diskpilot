@@ -45,6 +45,39 @@ async function opensExplorerAt(action, folder) {
 await page.getByRole("button", { name: "Depolama gezgini", exact: true }).first().click();
 await page.evaluate(async (p) => (await import("/src/lib/scanController.ts")).beginScan(p), testRoot);
 await page.getByText(/sürdü/).waitFor();
+const flow = page.getByRole("region", { name: "Alan dağılımı" });
+const games = flow.getByRole("button", { name: /Oyunlar/ });
+await games.waitFor();
+check("tarama Akış ile açıldı", await page.getByRole("radio", { name: "Akış" }).isChecked());
+await games.click({ button: "right" });
+check("Akış klasöründe sağ tık menüsü açıldı", await page.getByRole("menuitem", { name: "Yolu kopyala" }).isVisible());
+await page.keyboard.press("Escape");
+await games.click();
+await flow.getByRole("button", { name: /Oyun A/ }).waitFor();
+check("Akış alt klasörleri gösterdi", await flow.getByRole("button", { name: /Oyun B/ }).isVisible());
+await page.getByRole("navigation", { name: "Konum" }).getByRole("button").first().click();
+const rest = flow.getByRole("button", { name: /Diğer klasörler/ });
+await rest.click({ button: "right" });
+check("toplu Akış satırında silme menüsü yok", (await page.getByRole("menu").count()) === 0);
+await rest.click();
+check("Diğer klasörler aynı konumda ayrıntılara geçti", await page.getByRole("radio", { name: "Ayrıntılar" }).isChecked());
+
+// Ayrıntılardaki seçim, Akış'ta tek klasörle başlatılan işlemi genişletmemeli.
+const selectedFolders = ["Oyunlar", "Videolar"];
+for (const name of selectedFolders) {
+  await page.locator("[role=row]", { hasText: name }).first().getByRole("checkbox").check({ force: true });
+}
+await page.getByRole("radio", { name: "Akış" }).click();
+await games.click({ button: "right" });
+await page.getByRole("menuitem", { name: "Sil…" }).click();
+const dialog = page.getByRole("dialog");
+await dialog.waitFor();
+check("Akış yalnızca sağ tıklanan klasörü onaya gönderdi",
+  await dialog.getByText(join(testRoot, "Oyunlar"), { exact: true }).isVisible() &&
+  (await dialog.getByText(/Videolar/).count()) === 0);
+await dialog.getByRole("button", { name: "Vazgeç" }).click();
+await page.getByRole("radio", { name: /Ayrıntılar/ }).click();
+await page.getByRole("button", { name: "Seçimi temizle" }).click();
 
 const row = page.locator("[role=row]", { hasText: "Oyunlar" }).first();
 await row.click({ button: "right" });

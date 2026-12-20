@@ -25,6 +25,10 @@ const check = (label, ok) => {
 await nav("Depolama gezgini");
 await page.evaluate(async (p) => (await import("/src/lib/scanController.ts")).beginScan(p), testRoot);
 await page.getByText(/sürdü/).waitFor();
+await page.getByRole("radio", { name: "Ayrıntılar", exact: true }).click();
+await page.locator("[role=row]", { hasText: "Silinecek" }).first().waitFor();
+const fileCount = () => page.evaluate(async () => (await import("/src/store.ts")).useApp.getState().scan.summary.totalFiles);
+const initialFiles = await fileCount();
 const before = await page.locator("[role=row]", { hasText: "Silinecek" }).count();
 check("Silinecek klasörü ağaçta görünüyor", before > 0);
 
@@ -43,11 +47,13 @@ await page.screenshot({ path: "docs/screenshots/e2e/silme-sonuc.png" });
 check("Klasör diskten kalktı", !existsSync(target));
 check("Kardeş klasörlere dokunulmadı", existsSync(join(testRoot, "Oyunlar")) && existsSync(join(testRoot, "Belgeler")));
 await page.getByRole("dialog").getByRole("button", { name: "Kapat" }).click();
-await page.waitForTimeout(500);
+await page.waitForFunction(async (count) => (await import("/src/store.ts")).useApp.getState().scan.summary.totalFiles < count, initialFiles);
+check("silme sonrası özet yenilendi", await fileCount() === initialFiles - 3);
 check("Ağaç güncellendi (Silinecek artık yok)", (await page.locator("[role=row]", { hasText: "Silinecek" }).count()) === 0);
 
 await nav("Silme geçmişi");
-await page.waitForTimeout(800);
-check("Silme geçmişinde kayıt var", await page.getByText("Silinecek", { exact: false }).first().isVisible().catch(() => false));
+const entry = page.getByText(target, { exact: true }).first();
+await entry.waitFor({ timeout: 30_000 });
+check("Silme geçmişinde bu testin kaydı var", await entry.isVisible());
 await page.screenshot({ path: "docs/screenshots/e2e/gecmis.png" });
 await browser.close().catch(() => {});

@@ -4,8 +4,8 @@ export function Logo({ size = 20 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
       <defs>
         <linearGradient id="dp-logo-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#4C74FF" />
-          <stop offset="1" stopColor="#2343C8" />
+          <stop offset="0" stopColor="#9974ff" />
+          <stop offset="1" stopColor="#5936c8" />
         </linearGradient>
       </defs>
       <rect x="1" y="1" width="30" height="30" rx="8" fill="url(#dp-logo-g)" />

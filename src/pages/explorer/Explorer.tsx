@@ -11,13 +11,14 @@ import {
   Open20Regular,
 } from "@fluentui/react-icons";
 import { ContextMenu, type MenuItem } from "../../components/ContextMenu";
-import { Button, Checkbox, EmptyState } from "../../components/ui";
+import { Button, Checkbox, EmptyState, Segmented } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
-import { formatBytes, formatCount } from "../../lib/format";
+import { formatBytes, formatCount, middleEllipsis } from "../../lib/format";
 import type { Crumb, DeleteRequestItem, Row, VizNode } from "../../lib/types";
 import { vizNodeToRow } from "./vizMenu";
 import { startDelete } from "../../features/DeleteFlow";
 import { toast, useApp } from "../../store";
+import { FlowView } from "./FlowView";
 import { ScanHeader } from "./ScanHeader";
 import { SidePanel } from "./SidePanel";
 import { TreeTable } from "./TreeTable";
@@ -26,7 +27,10 @@ export function Explorer() {
   const scan = useApp((s) => s.scan);
   const setPage = useApp((s) => s.setPage);
   const deleteMode = useApp((s) => s.deleteMode);
-  const [focus, setFocus] = useState(0);
+  const view = useApp((s) => s.view);
+  const setView = useApp((s) => s.setView);
+  const focus = useApp((s) => s.focus);
+  const setFocus = useApp((s) => s.setFocus);
   const [crumbs, setCrumbs] = useState<Crumb[]>([]);
   const [showFiles, setShowFiles] = useState(true);
   const [selected, setSelected] = useState<Map<string, Row>>(new Map());
@@ -36,22 +40,25 @@ export function Explorer() {
 
   const live = scan.phase === "running" || scan.phase === "paused" || scan.phase === "cancelling";
 
-  // Yeni tarama: köke dön, seçimi temizle
+  // Klasör kimlikleri yalnızca geçerli taramaya aittir.
   useEffect(() => {
-    setFocus(0);
+    setCrumbs([]);
+    setMenu(null);
     setSelected(new Map());
   }, [scan.scanId]);
 
   useEffect(() => {
     if (scan.scanId == null) return;
+    let current = true;
     api
       .getNode(focus)
-      .then((d) => setCrumbs(d.crumbs))
+      .then((d) => { if (current) setCrumbs(d.crumbs); })
       .catch(() => {
         // Odaktaki klasör silinmişse köke dön
-        if (focus !== 0) setFocus(0);
+        if (current && focus !== 0) setFocus(0);
       });
-  }, [focus, scan.scanId, scan.revision]);
+    return () => { current = false; };
+  }, [focus, scan.scanId, scan.revision, setFocus]);
 
   if (scan.scanId == null) {
     return (
@@ -129,7 +136,7 @@ export function Explorer() {
   function menuItems(r: Row): MenuItem[] {
     const isDir = r.kind === "dir";
     // Sağ tıklanan satır seçimin parçasıysa ve birden çok öğe seçiliyse silme tüm seçime uygulanır
-    const applyToSelection = selected.has(r.path) && tops.length > 1;
+    const applyToSelection = view === "details" && selected.has(r.path) && tops.length > 1;
     const delLabel = deleteMode === "recycleBin" ? "Geri Dönüşüm Kutusu'na taşı…" : "Sil…";
     return [
       isDir
@@ -157,85 +164,119 @@ export function Explorer() {
     ];
   }
 
+  const location = (
+    <nav aria-label="Konum" className={`flex min-w-0 items-center gap-0.5 overflow-hidden text-[13px] ${view === "flow" ? "justify-center" : "flex-1"}`}>
+      {crumbs.map((c, i) => (
+        <span key={c.id} className="flex min-w-0 items-center gap-0.5">
+          {i > 0 && <ChevronRight16Regular className="shrink-0 text-ink-3" />}
+          <button
+            title={c.name}
+            onClick={() => setFocus(c.id)}
+            className={
+              "truncate rounded px-1.5 py-0.5 " + (i === crumbs.length - 1 ? "font-semibold text-ink" : "text-ink-2 hover:bg-hover hover:text-ink")
+            }
+            aria-current={i === crumbs.length - 1 ? "location" : undefined}
+          >
+            {middleEllipsis(c.name, 62)}
+          </button>
+        </span>
+      ))}
+    </nav>
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <ScanHeader />
+      <ScanHeader
+        flow={view === "flow"}
+        location={location}
+        switcher={
+          <Segmented<"flow" | "details">
+            label="Gezgin düzeni"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "flow", label: "Akış" },
+              { value: "details", label: selected.size ? `Ayrıntılar (${selected.size})` : "Ayrıntılar" },
+            ]}
+          />
+        }
+      />
 
-      <div className="flex min-h-0 flex-1 gap-4 px-8 pb-6">
-        <section className="flex min-w-0 flex-[1.55] flex-col overflow-hidden glass-card rim rounded-xl">
-          <div className="flex h-11 shrink-0 items-center gap-3 border-b border-line px-3">
-            <nav aria-label="Konum" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden text-[13px]">
-              {crumbs.map((c, i) => (
-                <span key={c.id} className="flex min-w-0 items-center gap-0.5">
-                  {i > 0 && <ChevronRight16Regular className="shrink-0 text-ink-3" />}
-                  <button
-                    onClick={() => setFocus(c.id)}
-                    className={
-                      "truncate rounded px-1.5 py-0.5 " + (i === crumbs.length - 1 ? "font-semibold text-ink" : "text-ink-2 hover:bg-hover hover:text-ink")
-                    }
-                    aria-current={i === crumbs.length - 1 ? "location" : undefined}
-                  >
-                    {c.name}
-                  </button>
+      {view === "flow" ? (
+        <FlowView
+          key={`${scan.scanId}-${focus}-${scan.revision}`}
+          focus={focus}
+          live={live}
+          revision={scan.revision}
+          onOpen={setFocus}
+          onDetails={(files) => {
+            if (files) setShowFiles(true);
+            setView("details");
+          }}
+          onMenu={openVizMenu}
+        />
+      ) : (
+        <div className="flex min-h-0 flex-1 gap-4 px-8 py-1">
+          <section className="flex min-w-0 flex-[1.55] flex-col overflow-hidden glass-card rim rounded-xl">
+            <div className="flex h-11 shrink-0 items-center gap-3 border-b border-line px-3">
+              {location}
+              <Checkbox checked={showFiles} onChange={setShowFiles} label="Dosyaları göster" className="shrink-0 text-ink-2" />
+            </div>
+
+            <div className="min-h-0 flex-1">
+              <TreeTable
+                focus={focus}
+                revision={scan.revision}
+                live={live}
+                showFiles={showFiles}
+                selected={selected}
+                onSelectionChange={setSelected}
+                onOpen={setFocus}
+                onDeleteKey={deleteSelected}
+                onRowMenu={(row, x, y) => setMenu({ row, x, y })}
+              />
+            </div>
+
+            {selected.size > 0 && (
+              <div className="flex h-12 shrink-0 items-center gap-2 border-t border-line bg-sunken px-3">
+                <button
+                  aria-label="Seçimi temizle"
+                  title="Seçimi temizle"
+                  onClick={() => setSelected(new Map())}
+                  className="rounded p-1 text-ink-3 hover:bg-hover hover:text-ink"
+                >
+                  <Dismiss16Regular />
+                </button>
+                <span className="num text-[13px]">
+                  <span className="font-semibold">{formatCount(tops.length)} öğe seçili</span>
+                  <span className="text-ink-2"> · {formatBytes(topSize || selSize)}</span>
                 </span>
-              ))}
-            </nav>
-            <Checkbox checked={showFiles} onChange={setShowFiles} label="Dosyaları göster" className="shrink-0 text-ink-2" />
-          </div>
+                <div className="flex-1" />
+                {tops.length === 1 && (
+                  <Button size="sm" variant="subtle" icon={<Open20Regular />} onClick={() => reveal(tops[0].path)}>
+                    Gezgin'de göster
+                  </Button>
+                )}
+                <Button size="sm" variant="danger-subtle" icon={<Delete20Regular />} onClick={deleteSelected} disabled={live}>
+                  {deleteMode === "recycleBin" ? "Geri Dönüşüm Kutusu'na taşı…" : "Sil…"}
+                </Button>
+              </div>
+            )}
+          </section>
 
-          <div className="min-h-0 flex-1">
-            <TreeTable
+          <section className="flex min-w-[340px] flex-1 flex-col overflow-hidden glass-card rim rounded-xl">
+            <SidePanel
               focus={focus}
               revision={scan.revision}
               live={live}
-              showFiles={showFiles}
+              onOpen={setFocus}
               selected={selected}
               onSelectionChange={setSelected}
-              onOpen={setFocus}
-              onDeleteKey={deleteSelected}
-              onRowMenu={(row, x, y) => setMenu({ row, x, y })}
+              onVizMenu={openVizMenu}
             />
-          </div>
-
-          {selected.size > 0 && (
-            <div className="flex h-12 shrink-0 items-center gap-2 border-t border-line bg-sunken px-3">
-              <button
-                aria-label="Seçimi temizle"
-                title="Seçimi temizle"
-                onClick={() => setSelected(new Map())}
-                className="rounded p-1 text-ink-3 hover:bg-hover hover:text-ink"
-              >
-                <Dismiss16Regular />
-              </button>
-              <span className="num text-[13px]">
-                <span className="font-semibold">{formatCount(tops.length)} öğe seçili</span>
-                <span className="text-ink-2"> · {formatBytes(topSize || selSize)}</span>
-              </span>
-              <div className="flex-1" />
-              {tops.length === 1 && (
-                <Button size="sm" variant="subtle" icon={<Open20Regular />} onClick={() => reveal(tops[0].path)}>
-                  Gezgin'de göster
-                </Button>
-              )}
-              <Button size="sm" variant="danger-subtle" icon={<Delete20Regular />} onClick={deleteSelected} disabled={live}>
-                {deleteMode === "recycleBin" ? "Geri Dönüşüm Kutusu'na taşı…" : "Sil…"}
-              </Button>
-            </div>
-          )}
-        </section>
-
-        <section className="flex min-w-[340px] flex-1 flex-col overflow-hidden glass-card rim rounded-xl">
-          <SidePanel
-            focus={focus}
-            revision={scan.revision}
-            live={live}
-            onOpen={setFocus}
-            selected={selected}
-            onSelectionChange={setSelected}
-            onVizMenu={openVizMenu}
-          />
-        </section>
-      </div>
+          </section>
+        </div>
+      )}
       {menu && (
         <ContextMenu
           x={menu.x}

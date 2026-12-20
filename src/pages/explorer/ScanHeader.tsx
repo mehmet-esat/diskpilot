@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Dismiss20Regular, Info16Regular, Pause20Regular, Play20Regular, ShieldKeyhole20Regular, Warning16Filled } from "@fluentui/react-icons";
 import { Button, ProgressBar } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
@@ -5,7 +6,7 @@ import { formatBytes, formatCount, formatDuration, middleEllipsis } from "../../
 import { NodeFlags } from "../../lib/types";
 import { toast, useApp } from "../../store";
 
-export function ScanHeader() {
+export function ScanHeader({ flow, location, switcher }: { flow: boolean; location: ReactNode; switcher: ReactNode }) {
   const scan = useApp((s) => s.scan);
   const isAdmin = useApp((s) => s.system?.isAdmin ?? false);
   const p = scan.progress;
@@ -21,12 +22,22 @@ export function ScanHeader() {
   }
 
   return (
-    <div className="shrink-0 px-8 pt-5 pb-4">
-      <div className="flex items-start justify-between gap-6">
-        <div className="min-w-0">
-          <h1 className="font-display truncate text-[26px] leading-8 font-semibold tracking-[-0.01em]" title={scan.root ?? ""}>
-            {scan.root}
-          </h1>
+    <div className="shrink-0 px-8 pt-2 pb-3">
+      <div className={flow && !live ? "grid grid-cols-[1fr_minmax(0,3fr)_1fr] items-center" : "flex items-center justify-between gap-5"}>
+        {flow && !live && <div aria-hidden />}
+        <div className={flow && !live ? "min-w-0 flex-1 text-center" : "min-w-0"}>
+          {flow && !live ? (
+            <>
+              <h1 className="font-display mb-2 text-[clamp(30px,5.6vh,54px)] leading-[1.1] font-semibold tracking-[-0.05em]">
+                Alanı ne kaplıyor?
+              </h1>
+              {location}
+            </>
+          ) : (
+            <h1 className="font-display truncate text-[26px] leading-8 font-semibold tracking-[-0.01em]" title={scan.root ?? ""}>
+              {scan.root}
+            </h1>
+          )}
           <p className="num mt-1 text-sm text-ink-2">
             {live && p && (
               <>
@@ -38,29 +49,35 @@ export function ScanHeader() {
             {!live && s && (
               <>
                 {scan.phase === "cancelled" ? "Tarama durduruldu, sonuçlar eksik · " : ""}
+                {flow && "Tarama toplamı "}
                 <span className="font-medium text-ink">{formatBytes(s.totalSize)}</span> · {formatCount(s.totalFiles)} dosya ·{" "}
                 {formatCount(s.totalDirs)} klasör · {formatDuration(s.elapsedMs)} sürdü
               </>
             )}
           </p>
         </div>
-        {live && (
-          <div className="flex shrink-0 gap-2">
-            {scan.phase === "paused" ? (
-              <Button icon={<Play20Regular />} onClick={() => api.resumeScan()}>
-                Sürdür
+        <div className="flex shrink-0 items-center justify-end gap-3">
+          {live && (
+            <div className="flex shrink-0 gap-2">
+              {scan.phase === "paused" ? (
+                <Button icon={<Play20Regular />} onClick={() => api.resumeScan()}>
+                  Sürdür
+                </Button>
+              ) : (
+                <Button icon={<Pause20Regular />} onClick={() => api.pauseScan()} disabled={scan.phase === "cancelling"}>
+                  Duraklat
+                </Button>
+              )}
+              <Button variant="subtle" icon={<Dismiss20Regular />} onClick={() => api.cancelScan()} disabled={scan.phase === "cancelling"}>
+                Durdur
               </Button>
-            ) : (
-              <Button icon={<Pause20Regular />} onClick={() => api.pauseScan()} disabled={scan.phase === "cancelling"}>
-                Duraklat
-              </Button>
-            )}
-            <Button variant="subtle" icon={<Dismiss20Regular />} onClick={() => api.cancelScan()} disabled={scan.phase === "cancelling"}>
-              Durdur
-            </Button>
-          </div>
-        )}
+            </div>
+          )}
+          {switcher}
+        </div>
       </div>
+      {flow && live && <div className="mt-2">{location}</div>}
+      {scan.error && <p role="alert" className="mt-2 truncate text-center text-sm text-danger" title={scan.error}>{scan.error}</p>}
 
       {live && (
         <div className="mt-3">
@@ -72,11 +89,11 @@ export function ScanHeader() {
       )}
 
       {!live && s && (s.flags & NodeFlags.PARTIAL_BELOW || !s.hardlinkDetection) ? (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className={`mt-3 flex flex-wrap gap-2 ${flow ? "justify-center" : ""}`}>
           {s.flags & NodeFlags.PARTIAL_BELOW ? (
             <div className="flex items-center gap-2 rounded-lg bg-warn-soft px-3 py-1.5 text-[13px]">
               <Warning16Filled className="text-warn" />
-              <span>Bazı klasörlere erişilemedi; bu klasörlerin boyutları toplama dahil değil.</span>
+              <span>Erişilemeyen klasörlerin boyutları toplama dahil değil.</span>
               {!isAdmin && (
                 <Button size="sm" variant="subtle" icon={<ShieldKeyhole20Regular />} onClick={restartAdmin}>
                   Yönetici olarak yeniden başlat

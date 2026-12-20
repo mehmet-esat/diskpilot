@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { CommandPalette } from "./components/CommandPalette";
 import { TitleBar } from "./components/TitleBar";
-import { Sidebar } from "./components/Sidebar";
+import { Dock } from "./components/Dock";
 import { Toasts } from "./components/Toasts";
 import { DeleteFlowHost } from "./features/DeleteFlow";
 import { api } from "./lib/api";
@@ -41,6 +42,17 @@ export default function App() {
   const page = useApp((s) => s.page);
   const setSystem = useApp((s) => s.setSystem);
   useThemeSync();
+  const [commands, setCommands] = useState(false);
+  useEffect(() => {
+    const shortcut = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k") return;
+      e.preventDefault();
+      if (e.repeat || e.isComposing || document.querySelector('[role="dialog"],[role="menu"]')) return;
+      setCommands(true);
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
 
   useEffect(() => {
     if (showcase) useApp.getState().setPage("settings");
@@ -76,10 +88,9 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col text-ink">
-      <TitleBar />
-      <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2">
-        <Sidebar />
-        <main className="glass-pane rim relative min-w-0 flex-1 overflow-hidden rounded-2xl">
+      <TitleBar onCommands={() => setCommands(true)} />
+      <div className="mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col">
+        <main className="relative min-h-0 flex-1 overflow-hidden">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={page}
@@ -98,7 +109,9 @@ export default function App() {
             </motion.div>
           </AnimatePresence>
         </main>
+        <Dock />
       </div>
+      {commands && <CommandPalette onClose={() => setCommands(false)} />}
       <DeleteFlowHost />
       <Toasts />
     </div>
