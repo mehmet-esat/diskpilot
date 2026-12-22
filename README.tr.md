@@ -97,10 +97,10 @@ Tanınan her klasör dört düzeyden birini alır. Bu düzey ağaçta, grafik ku
 
 | Renk | Düzey | Anlamı |
 |---|---|---|
-| 🟢 Yeşil | **Güvenle silinir** | Önbellek, geçici dosya, günlük. Programlar gerektiğinde yeniden oluşturur. |
-| 🟡 Sarı | **Bedeli var, düşün** | Silinebilir ama sonra bedelini ödersiniz: yeniden indirme, önbelleğin baştan kurulması, ilk açılışta takılma. |
-| 🔴 Kırmızı | **Silme** | Windows, kurulu programlar, kişisel klasörler. Kendi kararınızla, kırmızı uyarıyı gördükten sonra yine de silebilirsiniz. Korunan yollar ise hiçbir koşulda silinmez. |
-| ⚪ Gri | **Tanınmıyor** | DiskPilot bu klasörü tanımıyor. Karar vermeden önce içine bakın. |
+| Yeşil | **Güvenle silinir** | Önbellek, geçici dosya, günlük. Programlar gerektiğinde yeniden oluşturur. |
+| Sarı | **Bedeli var, düşün** | Silinebilir ama sonra bedelini ödersiniz: yeniden indirme, önbelleğin baştan kurulması, ilk açılışta takılma. |
+| Kırmızı | **Silme** | Windows, kurulu programlar, kişisel klasörler. Kendi kararınızla, kırmızı uyarıyı gördükten sonra yine de silebilirsiniz. Korunan yollar ise hiçbir koşulda silinmez. |
+| Gri | **Tanınmıyor** | DiskPilot bu klasörü tanımıyor. Karar vermeden önce içine bakın. |
 
 Birden çok kural eşleşirse en derin eşleşme kazanır. Tanınan bir klasörün içindekiler üst klasörün düzeyini alır. Grafik yazılarının rengi, iki temada da her düzeyde en az 4,5:1 kontrast verecek biçimde seçilir.
 

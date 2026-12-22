@@ -99,10 +99,10 @@ Every recognized folder gets one of four levels. These levels appear in the tree
 
 | Color | Level | Meaning |
 |---|---|---|
-| 🟢 Green | **Safe to delete** (Güvenle silinir) | Caches, temp files, logs. Programs recreate them when needed. |
-| 🟡 Yellow | **Has a cost** (Bedeli var, düşün) | Can be deleted, but you pay for it later: re-downloads, rebuilt caches, stutter on first launch. |
-| 🔴 Red | **Do not delete** (Silme) | Windows, installed programs, personal folders. You can still delete it on your own decision, after a red warning. Protected paths stay undeletable. |
-| ⚪ Gray | **Not recognized** (Tanınmıyor) | DiskPilot does not know this folder. Look inside before you decide. |
+| Green | **Safe to delete** (Güvenle silinir) | Caches, temp files, logs. Programs recreate them when needed. |
+| Yellow | **Has a cost** (Bedeli var, düşün) | Can be deleted, but you pay for it later: re-downloads, rebuilt caches, stutter on first launch. |
+| Red | **Do not delete** (Silme) | Windows, installed programs, personal folders. You can still delete it on your own decision, after a red warning. Protected paths stay undeletable. |
+| Gray | **Not recognized** (Tanınmıyor) | DiskPilot does not know this folder. Look inside before you decide. |
 
 The deepest match wins. A folder inside a recognized tree inherits its parent's level. Chart label colors are chosen for a contrast ratio of at least 4.5:1 on every level, in both themes.
 
